@@ -206,6 +206,20 @@ describe('AnnuaireComponent : accueil arabe', () => {
     expect(TestBed.inject(Title).getTitle()).toBe(ACCUEIL_AR.titre);
   });
 
+  it('en arabe, tous les liens « praticien » mènent à /ar/praticien (pas à la page française)', () => {
+    const el = creer('ar');
+    const liens = Array.from(el.querySelectorAll('main a[href$="/praticien"]')) as HTMLAnchorElement[];
+    expect(liens.length).toBeGreaterThanOrEqual(3);
+    for (const a of liens) expect(a.getAttribute('href')).toBe('/ar/praticien');
+  });
+
+  it('en français, les liens « praticien » restent sur /praticien', () => {
+    const el = creer();
+    const liens = Array.from(el.querySelectorAll('main a[href$="/praticien"]')) as HTMLAnchorElement[];
+    expect(liens.length).toBeGreaterThanOrEqual(3);
+    for (const a of liens) expect(a.getAttribute('href')).toBe('/praticien');
+  });
+
   it('sans langue, la page reste en francais (LTR) et propose les boutons Google Play / App Store', () => {
     const el = creer();
     const main = el.querySelector('main')!;

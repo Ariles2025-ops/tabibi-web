@@ -115,7 +115,7 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
             <div *ngIf="reclamable()" class="fm-attente fm-absent">
               <p><strong>{{ l.t("Ce praticien n'est pas encore sur Ndawik", 'هذا الممارس ليس بعد على نداويك') }}</strong>
                 {{ l.t("Sa fiche provient de sources publiques : il ne reçoit pas encore de messages ni de demandes de rendez-vous en ligne.", 'ملفّه مأخوذ من مصادر عامة: لا يستقبل بعدُ رسائل ولا طلبات مواعيد عبر الإنترنت.') }}</p>
-              <a routerLink="/praticien" class="fm-link">{{ l.t("C'est votre fiche ?", 'هل هذا ملفّك؟') }} <i class="fa fa-xs" [class.fa-arrow-right]="!l.ar()" [class.fa-arrow-left]="l.ar()"></i></a>
+              <a [routerLink]="l.ar() ? '/ar/praticien' : '/praticien'" class="fm-link">{{ l.t("C'est votre fiche ?", 'هل هذا ملفّك؟') }} <i class="fa fa-xs" [class.fa-arrow-right]="!l.ar()" [class.fa-arrow-left]="l.ar()"></i></a>
             </div>
 
             <!-- Liste d'attente -->
