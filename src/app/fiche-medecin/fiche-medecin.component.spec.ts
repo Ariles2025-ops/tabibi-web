@@ -130,6 +130,21 @@ describe('FicheMedecinComponent (messagerie, avis et liste d attente)', () => {
     expect(auth.seConnecter).not.toHaveBeenCalled();
   });
 
+  it('propose « Appeler » avec un lien tel: nettoyé quand le cabinet a un numéro, comme dans l\'appli', async () => {
+    annuaireSpy.medecin.and.returnValue(of({ ...MEDECIN, telephoneCabinet: '023 45.67-89' }));
+    await afficher();
+
+    const liens: HTMLAnchorElement[] = Array.from(fixture.nativeElement.querySelectorAll('a'));
+    const appeler = liens.find((a) => a.textContent?.includes('Appeler'));
+    expect(appeler?.getAttribute('href')).toBe('tel:023456789');
+    expect(liens.filter((a) => a.getAttribute('href') === 'tel:023456789').length).toBe(2);
+  });
+
+  it('n\'affiche pas « Appeler » sans numéro de cabinet', async () => {
+    await afficher();
+    expect(texte()).not.toContain('Appeler');
+  });
+
   it('explique qu un rendez-vous avec le medecin est necessaire sur un 403', async () => {
     messagerie.ouvrir.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403, error: { erreur: 'Aucun rendez-vous commun.' } })));
     await afficher();

@@ -1,4 +1,5 @@
 import { Component, LOCALE_ID, OnInit, computed, inject, signal } from '@angular/core';
+import { lienTelephone } from '../fiche-medecin/fiche-infos';
 import { CommonModule, formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
@@ -65,7 +66,7 @@ import { PatientsService, RepertoirePatients, nomPatient, telephonePatient } fro
               <span class="badge-statut" [style.background]="estAbsent(r.statut) ? 'var(--red-l)' : 'var(--blue-l)'" [style.color]="estAbsent(r.statut) ? 'var(--red)' : 'var(--blue-d)'"
                     style="display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;margin-inline-start:6px">{{ libelleStatut(r.statut) }}</span><br>
               <span style="color:var(--text2)"><i class="fa fa-user fa-xs"></i> {{ r.nomPatient || nom(r.patientId) }}</span>
-              <a *ngIf="r.telephonePatient || telephone(r.patientId) as tel" [href]="'tel:' + tel" style="color:var(--text3);margin-inline-start:8px;text-decoration:none">
+              <a *ngIf="r.telephonePatient || telephone(r.patientId) as tel" [href]="lienTel(tel)" style="color:var(--text3);margin-inline-start:8px;text-decoration:none">
                 <i class="fa fa-phone fa-xs"></i> {{ tel }}
               </a>
             </div>
@@ -216,6 +217,9 @@ export class AgendaMedecinComponent implements OnInit {
   nom(patientId: string): string {
     return nomPatient(this.repertoire(), patientId, this.l.ar());
   }
+
+  /** Lien `tel:` nettoye (sans espaces ni points), comme l'appli. */
+  lienTel = lienTelephone;
 
   telephone(patientId: string): string {
     return telephonePatient(this.repertoire(), patientId);
