@@ -1,4 +1,5 @@
 import { Component, LOCALE_ID, OnInit, computed, inject, signal } from '@angular/core';
+import { lienTelephone } from '../fiche-medecin/fiche-infos';
 import { CommonModule, formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -75,7 +76,7 @@ import { Rattachement, SecretaireService } from './secretaire.service';
                       style="display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;margin-inline-start:6px">{{ libelleStatut(r.statut) }}</span><br>
                 <span style="color:var(--text2)">{{ r.nomPatient || nom(r.patientId) }}</span>
                 <span *ngIf="r.source === 'TELEPHONE'" style="margin-inline-start:6px;color:var(--text3);font-size:.8rem">📞</span>
-                <a *ngIf="r.telephonePatient || telephone(r.patientId) as tel" [href]="'tel:' + tel" style="color:var(--text3);margin-inline-start:8px;text-decoration:none" dir="ltr">{{ tel }}</a>
+                <a *ngIf="r.telephonePatient || telephone(r.patientId) as tel" [href]="lienTel(tel)" style="color:var(--text3);margin-inline-start:8px;text-decoration:none" dir="ltr">{{ tel }}</a>
               </div>
               <div *ngIf="estConfirme(r) && aConfirmer() === r.id" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
                 <span style="color:var(--text2);font-size:.9rem">{{ l.t('Annuler ce rendez-vous ?', 'إلغاء هذا الموعد؟') }}<ng-container *ngIf="r.source !== 'TELEPHONE'; else prevenirParTelephone"> {{ l.t('Le patient sera prévenu.', 'سيتم إعلام المريض.') }}</ng-container><ng-template #prevenirParTelephone> {{ l.t('Pensez à prévenir le patient par téléphone.', 'يرجى إبلاغ المريض هاتفيًا.') }}</ng-template></span>
@@ -226,6 +227,9 @@ export class EspaceSecretaireComponent implements OnInit {
   nom(patientId: string): string {
     return nomPatient(this.repertoire(), patientId, this.l.ar());
   }
+
+  /** Lien `tel:` nettoye (sans espaces ni points), comme l'appli. */
+  lienTel = lienTelephone;
 
   telephone(patientId: string): string {
     return telephonePatient(this.repertoire(), patientId);

@@ -1,4 +1,4 @@
-import { aDesInfos, libelleLangue } from './fiche-infos';
+import { aDesInfos, libelleLangue, lienTelephone } from './fiche-infos';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -40,10 +40,11 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
               <span class="fm-badge fm-badge--neutre"><i class="fa fa-wallet fa-xs"></i> {{ l.t('Paiement au cabinet', 'الدفع في العيادة') }}</span>
             </div>
           </div>
-          <div class="fm-hero-act" *ngIf="!reclamable() && !messagerieReservee()">
-            <button type="button" class="fm-btn fm-btn--sec" (click)="ecrire()" [disabled]="ouvertureMessagerie()">
+          <div class="fm-hero-act" *ngIf="!reclamable() && (!messagerieReservee() || m.telephoneCabinet)">
+            <button *ngIf="!messagerieReservee()" type="button" class="fm-btn fm-btn--sec" (click)="ecrire()" [disabled]="ouvertureMessagerie()">
               <i class="fa fa-comment-dots"></i> {{ ouvertureMessagerie() ? l.t('Ouverture…', 'جارٍ الفتح…') : l.t('Écrire au médecin', 'مراسلة الطبيب') }}
             </button>
+            <a *ngIf="m.telephoneCabinet" class="fm-btn fm-btn--sec" [href]="lienTel(m.telephoneCabinet)"><i class="fa fa-phone"></i> {{ l.t('Appeler', 'اتصال') }}</a>
           </div>
           <p *ngIf="!reclamable() && messagerieReservee()" class="fm-hero-msg">{{ l.t('La messagerie est réservée aux patients.', 'المراسلة مخصّصة للمرضى.') }}</p>
           <p *ngIf="erreurMessagerie()" class="fm-err fm-hero-msg">{{ erreurMessagerie() }}</p>
@@ -145,7 +146,7 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
               <h2><i class="fa fa-stethoscope"></i> {{ l.t('Le cabinet', 'العيادة') }}</h2>
               <ul class="fm-pratique">
                 <li *ngIf="m.adresse"><i class="fa fa-map-pin"></i><div><strong>{{ l.t('Adresse', 'العنوان') }}</strong><span>{{ m.adresse }}</span></div></li>
-                <li *ngIf="m.telephoneCabinet"><i class="fa fa-phone"></i><div><strong>{{ l.t('Téléphone', 'الهاتف') }}</strong><span><a [href]="'tel:' + m.telephoneCabinet" dir="ltr">{{ m.telephoneCabinet }}</a></span></div></li>
+                <li *ngIf="m.telephoneCabinet"><i class="fa fa-phone"></i><div><strong>{{ l.t('Téléphone', 'الهاتف') }}</strong><span><a [href]="lienTel(m.telephoneCabinet)" dir="ltr">{{ m.telephoneCabinet }}</a></span></div></li>
                 <li *ngIf="m.horaires"><i class="fa fa-clock"></i><div><strong>{{ l.t('Horaires', 'أوقات العمل') }}</strong><span>{{ m.horaires }}</span></div></li>
                 <li *ngIf="m.langues?.length"><i class="fa fa-language"></i><div><strong>{{ l.t('Langues parlées', 'اللغات المتحدَّث بها') }}</strong><span>{{ libellesLangues(m.langues) }}</span></div></li>
               </ul>
@@ -186,7 +187,7 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
     .fm-badges { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
     .fm-badge { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:var(--green-l); color:var(--blue); font-size:12px; font-weight:700; }
     .fm-badge--neutre { background:var(--bg2); color:var(--text2); }
-    .fm-hero-act { align-self:start; }
+    .fm-hero-act { align-self:start; display:flex; flex-wrap:wrap; gap:8px; }
     .fm-hero-msg { grid-column:1 / -1; margin:0; }
 
     /* Boutons */
@@ -306,6 +307,8 @@ export class FicheMedecinComponent implements OnInit {
   private router = inject(Router);
 
   private medecinId = '';
+  /** Lien `tel:` nettoye du numero du cabinet. */
+  lienTel = lienTelephone;
   medecin = signal<Medecin | null>(null);
   /** Vrai si la fiche n'appartient a aucun compte : on propose au praticien de la reclamer. */
   reclamable = signal(false);
