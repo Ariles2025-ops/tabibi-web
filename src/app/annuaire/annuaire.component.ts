@@ -122,7 +122,7 @@ const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=dz.tabibi.app
         </div>
       </div>
 
-      <a routerLink="/praticien" *ngIf="!enRecherche" style="display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding:12px 14px;background:#fff;border:1.5px dashed var(--pastille-bd);border-radius:var(--r12);color:var(--ink);text-decoration:none;font-size:13px">
+      <a [routerLink]="ar() ? '/ar/praticien' : '/praticien'" *ngIf="!enRecherche" style="display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding:12px 14px;background:#fff;border:1.5px dashed var(--pastille-bd);border-radius:var(--r12);color:var(--ink);text-decoration:none;font-size:13px">
         <span><i class="fa fa-user-doctor" style="margin-inline-end:6px;color:var(--vert)"></i> {{ t('Vous êtes praticien ? Réclamez votre fiche', 'هل أنت طبيب؟ طالِب بصفحتك') }}</span>
         <i class="fa fa-arrow-right" style="opacity:.7"></i>
       </a>
@@ -297,7 +297,7 @@ const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=dz.tabibi.app
           <div style="font-size:24px;margin-bottom:10px;color:var(--vert)"><i class="fa fa-user-doctor"></i></div>
           <h2 style="font-size:18px;font-weight:800;color:var(--ink);margin-bottom:8px">{{ t('Vous êtes praticien ?', 'هل أنت طبيب؟') }}</h2>
           <p style="font-size:13px;color:var(--text2);margin-bottom:16px">{{ t('Réclamez votre fiche sur Ndawik et recevez vos rendez-vous en ligne.', 'طالِب بصفحتك على نداويك واستقبل مواعيدك عبر الإنترنت.') }}</p>
-          <a class="btn btn-primary btn-lg" routerLink="/praticien"><i class="fa fa-user-plus"></i> <span>{{ t('Faire une demande', 'تقديم طلب') }}</span></a>
+          <a class="btn btn-primary btn-lg" [routerLink]="ar() ? '/ar/praticien' : '/praticien'"><i class="fa fa-user-plus"></i> <span>{{ t('Faire une demande', 'تقديم طلب') }}</span></a>
         </div>
       </div>
     </section>
@@ -308,7 +308,7 @@ const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=dz.tabibi.app
         <details open><summary><span>{{ t("L'application est-elle gratuite ?", 'هل التطبيق مجاني؟') }}</span><span class="pl" aria-hidden="true">+</span></summary><p>{{ t('Oui, Ndawik est 100 % gratuite pour les patients. Vous réglez uniquement la consultation, directement au cabinet — en espèces ou avec la carte Chifa.', 'نعم، نداويك مجاني 100% للمرضى. لا تدفع إلا ثمن الاستشارة، مباشرة في العيادة — نقدًا أو ببطاقة الشفاء.') }}</p></details>
         <details><summary><span>{{ t("Comment savez-vous qu'un médecin est fiable ?", 'كيف تتأكدون من أن الطبيب موثوق؟') }}</span><span class="pl" aria-hidden="true">+</span></summary><p>{{ t("Un praticien qui rejoint Ndawik fournit son numéro d'inscription à l'Ordre : notre équipe le vérifie avant d'activer son compte. Le badge « Vérifié » n'apparaît qu'après cette validation.", 'كل طبيب ينضم إلى نداويك يقدّم رقم تسجيله في نقابة الأطباء، ويتحقق منه فريقنا قبل تفعيل حسابه. ولا تظهر شارة « موثَّق » إلا بعد هذا التحقق.') }}</p></details>
         <details><summary><span>{{ t('Mes données de santé sont-elles protégées ?', 'هل بياناتي الصحية محمية؟') }}</span><span class="pl" aria-hidden="true">+</span></summary><p>{{ t("Vos informations sont chiffrées et ne sont accessibles qu'à vous et aux médecins que vous consultez, avec votre consentement.", 'معلوماتك مشفّرة، ولا يطّلع عليها إلا أنت والأطباء الذين تستشيرهم، بموافقتك.') }}</p></details>
-        <details><summary><span>{{ t('Je suis médecin, comment rejoindre Ndawik ?', 'أنا طبيب، كيف أنضم إلى نداويك؟') }}</span><span class="pl" aria-hidden="true">+</span></summary><p>{{ t('Réclamez votre fiche depuis la page', 'طالِب بصفحتك من صفحة') }} <a routerLink="/praticien" style="color:var(--vert);font-weight:700">{{ t('Vous êtes praticien ?', 'هل أنت طبيب؟') }}</a>{{ t(', gérez vos disponibilités et recevez vos rendez-vous en ligne.', '، ثم حدّد أوقات توفّرك واستقبل مواعيدك عبر الإنترنت.') }}</p></details>
+        <details><summary><span>{{ t('Je suis médecin, comment rejoindre Ndawik ?', 'أنا طبيب، كيف أنضم إلى نداويك؟') }}</span><span class="pl" aria-hidden="true">+</span></summary><p>{{ t('Réclamez votre fiche depuis la page', 'طالِب بصفحتك من صفحة') }} <a [routerLink]="ar() ? '/ar/praticien' : '/praticien'" style="color:var(--vert);font-weight:700">{{ t('Vous êtes praticien ?', 'هل أنت طبيب؟') }}</a>{{ t(', gérez vos disponibilités et recevez vos rendez-vous en ligne.', '، ثم حدّد أوقات توفّرك واستقبل مواعيدك عبر الإنترنت.') }}</p></details>
       </div>
     </section>
     </main>
