@@ -26,10 +26,12 @@ describe('AvisMedecinComponent', () => {
   let fixture: ComponentFixture<AvisMedecinComponent>;
   let service: jasmine.SpyObj<AvisService>;
   let profil: Moi | null;
+  let confirmation: jasmine.Spy;
 
   beforeEach(() => {
     localStorage.removeItem('tabibi.langue'); // la langue memorisee par un autre test ne doit pas fuiter
     registerLocaleData(localeFr);
+    confirmation = spyOn(window, 'confirm').and.returnValue(true); // « Signaler cet avis ? » accepte par defaut
     profil = { sujet: MEDECIN_ID, nom: 'medecin.demo', roles: ['MEDECIN'] };
     service = jasmine.createSpyObj<AvisService>('AvisService', ['synthese', 'signaler']);
     service.synthese.and.returnValue(of(SYNTHESE));
@@ -74,6 +76,16 @@ describe('AvisMedecinComponent', () => {
     expect(boutonsSignaler()[0].textContent).toContain('Signaler');
   });
 
+  it('un avis sans date lisible affiche « date inconnue » et passe en fin de liste, comme dans l appli', async () => {
+    service.synthese.and.returnValue(of({ ...SYNTHESE, nombre: 3, avis: [{ id: 'a3', note: 3, commentaire: null, deposeLe: 'illisible' }, ...SYNTHESE.avis] }));
+    await afficher();
+
+    const items: HTMLLIElement[] = Array.from(fixture.nativeElement.querySelectorAll('li'));
+    expect(items.length).toBe(3);
+    expect(items[0].textContent).toContain('18 septembre 2026');
+    expect(items[2].textContent).toContain('date inconnue');
+  });
+
   it('signale un avis : il reste visible, marque « Signalé », sans bouton', async () => {
     service.signaler.and.returnValue(of({ id: 'a1', rendezVousId: 'r1', medecinId: MEDECIN_ID, note: 5, commentaire: 'Très bon accueil.', statut: 'SIGNALE', deposeLe: '2026-09-18T10:00:00Z' }));
     await afficher();
@@ -81,6 +93,7 @@ describe('AvisMedecinComponent', () => {
     boutonsSignaler()[0].click();
     await afficher();
 
+    expect(confirmation).toHaveBeenCalledWith(jasmine.stringContaining('Signaler cet avis ?'));
     expect(service.signaler).toHaveBeenCalledWith('a1');
     expect(texte()).toContain("Avis signalé : il reste visible jusqu'à la décision de l'équipe Ndawik.");
     expect(texte()).not.toContain('retiré');
@@ -89,6 +102,18 @@ describe('AvisMedecinComponent', () => {
     expect(items[0].textContent).toContain('Signalé');
     expect(items[0].querySelector('button')).toBeNull();
     expect(boutonsSignaler().length).toBe(1);
+  });
+
+  it('ne signale rien si le médecin refuse la confirmation', async () => {
+    confirmation.and.returnValue(false);
+    await afficher();
+
+    boutonsSignaler()[0].click();
+    await afficher();
+
+    expect(service.signaler).not.toHaveBeenCalled();
+    expect(boutonsSignaler().length).toBe(2);
+    expect(texte()).not.toContain('Avis signalé');
   });
 
   it('affiche le motif { erreur } d un 409 (deja signale) et marque l avis « Signalé »', async () => {
@@ -136,6 +161,9 @@ describe('AvisMedecinComponent', () => {
     expect(boutonsSignaler().some((b) => b.textContent?.trim() === 'إبلاغ')).toBeTrue();
     expect(texte()).not.toContain('Signaler');
     expect(texte()).not.toContain('Avis des patients');
+
+    boutonsSignaler()[0].click();
+    expect(confirmation).toHaveBeenCalledWith('الإبلاغ عن هذا الرأي؟ يبقى ظاهرًا حتى قرار فريق نداويك.');
     expect(fixture.nativeElement.querySelector('main').getAttribute('dir')).toBe('rtl');
   });
 });

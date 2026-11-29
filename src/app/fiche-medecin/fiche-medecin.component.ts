@@ -1,4 +1,4 @@
-import { aDesInfos, libelleLangue } from './fiche-infos';
+import { aDesInfos, libelleLangue, lienTelephone, lieuCourt, lieuDetail } from './fiche-infos';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -21,7 +21,7 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
     template: `
     <main class="fm" [attr.dir]="l.ar() ? 'rtl' : null" [attr.lang]="l.ar() ? 'ar' : null">
       <div class="fm-haut">
-        <a routerLink="/" class="fm-back"><i class="fa fa-xs" [class.fa-arrow-left]="!l.ar()" [class.fa-arrow-right]="l.ar()"></i> {{ l.t('Retour à la recherche', 'العودة إلى البحث') }}</a>
+        <a [routerLink]="l.ar() ? '/ar' : '/'" class="fm-back"><i class="fa fa-xs" [class.fa-arrow-left]="!l.ar()" [class.fa-arrow-right]="l.ar()"></i> {{ l.t('Retour à la recherche', 'العودة إلى البحث') }}</a>
         <app-selecteur-langue />
       </div>
 
@@ -34,16 +34,17 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
           <div class="fm-id">
             <h1>{{ m.nomComplet }}</h1>
             <span class="fm-spe"><i class="fa fa-stethoscope fa-xs"></i> {{ specialite(m) }}</span>
-            <span class="fm-lieu"><i class="fa fa-location-dot fa-xs"></i> {{ m.ville || wilaya(m) }} ({{ wilaya(m) }})</span>
+            <span class="fm-lieu"><i class="fa fa-location-dot fa-xs"></i> {{ lieuCourt(m.ville, wilaya(m)) }}</span>
             <div class="fm-badges">
               <span class="fm-badge" *ngIf="creneaux().length"><i class="fa fa-calendar-check fa-xs"></i> {{ l.t('Rendez-vous en ligne', 'حجز المواعيد عبر الإنترنت') }}</span>
               <span class="fm-badge fm-badge--neutre"><i class="fa fa-wallet fa-xs"></i> {{ l.t('Paiement au cabinet', 'الدفع في العيادة') }}</span>
             </div>
           </div>
-          <div class="fm-hero-act" *ngIf="!reclamable() && !messagerieReservee()">
-            <button type="button" class="fm-btn fm-btn--sec" (click)="ecrire()" [disabled]="ouvertureMessagerie()">
+          <div class="fm-hero-act" *ngIf="!reclamable() && (!messagerieReservee() || m.telephoneCabinet)">
+            <button *ngIf="!messagerieReservee()" type="button" class="fm-btn fm-btn--sec" (click)="ecrire()" [disabled]="ouvertureMessagerie()">
               <i class="fa fa-comment-dots"></i> {{ ouvertureMessagerie() ? l.t('Ouverture…', 'جارٍ الفتح…') : l.t('Écrire au médecin', 'مراسلة الطبيب') }}
             </button>
+            <a *ngIf="m.telephoneCabinet" class="fm-btn fm-btn--sec" [href]="lienTel(m.telephoneCabinet)"><i class="fa fa-phone"></i> {{ l.t('Appeler', 'اتصال') }}</a>
           </div>
           <p *ngIf="!reclamable() && messagerieReservee()" class="fm-hero-msg">{{ l.t('La messagerie est réservée aux patients.', 'المراسلة مخصّصة للمرضى.') }}</p>
           <p *ngIf="erreurMessagerie()" class="fm-err fm-hero-msg">{{ erreurMessagerie() }}</p>
@@ -85,7 +86,7 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
             <ng-container *ngIf="!selection() && joursCreneaux().length">
               <div class="fm-nav">
                 <button type="button" class="fm-nav-btn" (click)="page.set(page() - 1)" [disabled]="page() === 0" [attr.aria-label]="l.t('Jours précédents', 'الأيام السابقة')"><i class="fa" [class.fa-chevron-left]="!l.ar()" [class.fa-chevron-right]="l.ar()"></i></button>
-                <span class="fm-nav-lbl">{{ l.t('Choisissez un horaire', 'اختر موعدًا') }}</span>
+                <span class="fm-nav-lbl">{{ l.t('Choisissez un créneau', 'اختر موعدًا') }}</span>
                 <button type="button" class="fm-nav-btn" (click)="page.set(page() + 1)" [disabled]="!pageSuivante()" [attr.aria-label]="l.t('Jours suivants', 'الأيام التالية')"><i class="fa" [class.fa-chevron-right]="!l.ar()" [class.fa-chevron-left]="l.ar()"></i></button>
               </div>
               <div class="fm-jours">
@@ -114,7 +115,7 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
             <div *ngIf="reclamable()" class="fm-attente fm-absent">
               <p><strong>{{ l.t("Ce praticien n'est pas encore sur Ndawik", 'هذا الممارس ليس بعد على نداويك') }}</strong>
                 {{ l.t("Sa fiche provient de sources publiques : il ne reçoit pas encore de messages ni de demandes de rendez-vous en ligne.", 'ملفّه مأخوذ من مصادر عامة: لا يستقبل بعدُ رسائل ولا طلبات مواعيد عبر الإنترنت.') }}</p>
-              <a routerLink="/praticien" class="fm-link">{{ l.t("C'est votre fiche ?", 'هل هذا ملفّك؟') }} <i class="fa fa-xs" [class.fa-arrow-right]="!l.ar()" [class.fa-arrow-left]="l.ar()"></i></a>
+              <a [routerLink]="l.ar() ? '/ar/praticien' : '/praticien'" class="fm-link">{{ l.t("C'est votre fiche ?", 'هل هذا ملفّك؟') }} <i class="fa fa-xs" [class.fa-arrow-right]="!l.ar()" [class.fa-arrow-left]="l.ar()"></i></a>
             </div>
 
             <!-- Liste d'attente -->
@@ -138,16 +139,16 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
           <div class="fm-infos">
             <section class="fm-card">
               <h2><i class="fa fa-location-dot"></i> {{ l.t('Lieu de consultation', 'مكان الاستشارة') }}</h2>
-              <p class="fm-lieu-txt">{{ m.ville || wilaya(m) }}, {{ l.t('wilaya de', 'ولاية') }} {{ wilaya(m) }}</p>
+              <p class="fm-lieu-txt">{{ lieuDetail(m.ville, wilaya(m), l.t('wilaya de', 'ولاية')) }}</p>
             </section>
 
             <section class="fm-card fm-cabinet" *ngIf="aInfos(m)">
               <h2><i class="fa fa-stethoscope"></i> {{ l.t('Le cabinet', 'العيادة') }}</h2>
               <ul class="fm-pratique">
                 <li *ngIf="m.adresse"><i class="fa fa-map-pin"></i><div><strong>{{ l.t('Adresse', 'العنوان') }}</strong><span>{{ m.adresse }}</span></div></li>
-                <li *ngIf="m.telephoneCabinet"><i class="fa fa-phone"></i><div><strong>{{ l.t('Téléphone', 'الهاتف') }}</strong><span><a [href]="'tel:' + m.telephoneCabinet" dir="ltr">{{ m.telephoneCabinet }}</a></span></div></li>
+                <li *ngIf="m.telephoneCabinet"><i class="fa fa-phone"></i><div><strong>{{ l.t('Téléphone', 'الهاتف') }}</strong><span><a [href]="lienTel(m.telephoneCabinet)" dir="ltr">{{ m.telephoneCabinet }}</a></span></div></li>
                 <li *ngIf="m.horaires"><i class="fa fa-clock"></i><div><strong>{{ l.t('Horaires', 'أوقات العمل') }}</strong><span>{{ m.horaires }}</span></div></li>
-                <li *ngIf="m.langues?.length"><i class="fa fa-language"></i><div><strong>{{ l.t('Langues', 'اللغات') }}</strong><span>{{ libellesLangues(m.langues) }}</span></div></li>
+                <li *ngIf="m.langues?.length"><i class="fa fa-language"></i><div><strong>{{ l.t('Langues parlées', 'اللغات المتحدَّث بها') }}</strong><span>{{ libellesLangues(m.langues) }}</span></div></li>
               </ul>
               <p *ngIf="m.presentation" class="fm-lieu-txt" style="white-space:pre-line">{{ m.presentation }}</p>
             </section>
@@ -186,7 +187,7 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
     .fm-badges { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
     .fm-badge { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:var(--green-l); color:var(--blue); font-size:12px; font-weight:700; }
     .fm-badge--neutre { background:var(--bg2); color:var(--text2); }
-    .fm-hero-act { align-self:start; }
+    .fm-hero-act { align-self:start; display:flex; flex-wrap:wrap; gap:8px; }
     .fm-hero-msg { grid-column:1 / -1; margin:0; }
 
     /* Boutons */
@@ -278,6 +279,8 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
 export class FicheMedecinComponent implements OnInit {
   l = inject(LangueService);
   aInfos = aDesInfos;
+  lieuCourt = lieuCourt;
+  lieuDetail = lieuDetail;
 
   /** Wilaya dans la langue d'affichage (repli sur le francais si l'API ne fournit pas l'arabe). */
   wilaya(m: Medecin): string {
@@ -306,6 +309,8 @@ export class FicheMedecinComponent implements OnInit {
   private router = inject(Router);
 
   private medecinId = '';
+  /** Lien `tel:` nettoye du numero du cabinet. */
+  lienTel = lienTelephone;
   medecin = signal<Medecin | null>(null);
   /** Vrai si la fiche n'appartient a aucun compte : on propose au praticien de la reclamer. */
   reclamable = signal(false);
@@ -381,7 +386,7 @@ export class FicheMedecinComponent implements OnInit {
     this.annuaire.medecin(id).subscribe({
       next: (m) => this.medecin.set(m),
       error: (e: HttpErrorResponse) =>
-        this.erreur.set(e.status === 404 ? this.l.t('Praticien introuvable.', 'الممارس غير موجود.') : (e.error?.erreur ?? this.l.t('Impossible de charger la fiche du praticien.', 'تعذّر تحميل ملف الممارس.'))),
+        this.erreur.set(e.status === 404 ? this.l.t('Praticien introuvable.', 'الممارس غير موجود.') : this.messageApi(e, 'Impossible de charger la fiche du praticien.', 'تعذّر تحميل ملف الممارس.')),
     });
     this.annuaire.reclamable(id).subscribe({
       next: (r) => this.reclamable.set(r.reclamable),
@@ -405,6 +410,23 @@ export class FicheMedecinComponent implements OnInit {
     });
   }
 
+  /**
+   * Message d'erreur de l'API (toujours en français). En arabe, les refus connus sont traduits et
+   * tout autre message est remplacé par le repli arabe : jamais de français dans la page arabe.
+   */
+  private messageApi(e: HttpErrorResponse, reperFr: string, reperAr: string): string {
+    const api: string | undefined = e.error?.erreur;
+    if (!this.l.ar()) return api ?? reperFr;
+    // Les 409 arrivent déjà traduits par l'intercepteur d'erreurs (erreur-api.interceptor) ; le reste garde le repli.
+    const m = (api ?? '').toLowerCase();
+    if (/[\u0600-\u06FF]/.test(m)) return api!;
+    if (m.includes('rendez-vous à venir')) return 'لديك بالفعل موعد قادم مع هذا الطبيب: ألغِه لاختيار موعد آخر.';
+    if (m.includes('chevauche')) return 'هذا الموعد يتداخل مع موعد آخر لديك.';
+    if (m.includes('déjà passé')) return 'هذا الموعد قد مضى.';
+    if (m.includes('pris') || m.includes('réservé')) return 'هذا الموعد حُجز للتوّ.';
+    return reperAr;
+  }
+
   private chargerCreneaux() {
     this.charge.set(true);
     this.annuaire.creneaux(this.medecinId).subscribe({
@@ -417,7 +439,7 @@ export class FicheMedecinComponent implements OnInit {
       },
       error: (e: HttpErrorResponse) => {
         this.creneaux.set([]);
-        this.erreur.set(e.error?.erreur ?? this.l.t('Impossible de charger les créneaux.', 'تعذّر تحميل المواعيد.'));
+        this.erreur.set(this.messageApi(e, 'Impossible de charger les créneaux.', 'تعذّر تحميل المواعيد.'));
         this.charge.set(false);
       },
     });
@@ -444,7 +466,7 @@ export class FicheMedecinComponent implements OnInit {
         if (e.status === 409) {
           this.selection.set(null);
           // L'API renvoie 409 pour plusieurs causes (créneau pris, passé, déjà un rendez-vous avec ce médecin…).
-          this.erreur.set(e.error?.erreur ?? this.l.t("Ce créneau vient d'être pris.", 'هذا الموعد حُجز للتوّ.'));
+          this.erreur.set(this.messageApi(e, "Ce créneau vient d'être pris.", 'هذا الموعد حُجز للتوّ.'));
           this.chargerCreneaux();
         } else if (e.status === 404) {
           // Créneau supprimé par le cabinet entre-temps : on le désélectionne et on recharge la liste.
@@ -456,7 +478,7 @@ export class FicheMedecinComponent implements OnInit {
         } else if (e.status === 403) {
           this.erreur.set(this.l.t('Seul un compte patient peut réserver un créneau.', 'يمكن لحساب المريض فقط حجز موعد.'));
         } else {
-          this.erreur.set(e.error?.erreur ?? this.l.t('La réservation a échoué, veuillez réessayer.', 'فشل الحجز، يرجى المحاولة مرة أخرى.'));
+          this.erreur.set(this.messageApi(e, 'La réservation a échoué, veuillez réessayer.', 'فشل الحجز، يرجى المحاولة مرة أخرى.'));
         }
       },
     });
@@ -488,7 +510,7 @@ export class FicheMedecinComponent implements OnInit {
         } else if (e.status === 401) {
           this.auth.seConnecter();
         } else {
-          this.erreurMessagerie.set(e.error?.erreur ?? this.l.t("L'ouverture de la conversation a échoué, veuillez réessayer.", 'تعذّر فتح المحادثة، يرجى المحاولة مرة أخرى.'));
+          this.erreurMessagerie.set(this.messageApi(e, "L'ouverture de la conversation a échoué, veuillez réessayer.", 'تعذّر فتح المحادثة، يرجى المحاولة مرة أخرى.'));
         }
       },
     });
@@ -522,7 +544,7 @@ export class FicheMedecinComponent implements OnInit {
         } else if (e.status === 404) {
           this.erreurInscription.set(this.l.t('Praticien introuvable.', 'الممارس غير موجود.'));
         } else {
-          this.erreurInscription.set(e.error?.erreur ?? this.l.t("L'inscription a échoué, veuillez réessayer.", 'فشل التسجيل، يرجى المحاولة مرة أخرى.'));
+          this.erreurInscription.set(this.messageApi(e, "L'inscription a échoué, veuillez réessayer.", 'فشل التسجيل، يرجى المحاولة مرة أخرى.'));
         }
       },
     });
