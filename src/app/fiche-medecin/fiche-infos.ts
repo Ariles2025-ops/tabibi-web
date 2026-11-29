@@ -43,3 +43,18 @@ export function aDesInfos(m: FicheInfos): boolean {
 export function lienTelephone(numero: string | null | undefined): string {
   return 'tel:' + (numero ?? '').replace(/[\s.\-()]/g, '');
 }
+
+/**
+ * Lieu court sous le nom du medecin : « Ville (Wilaya) », ou la wilaya seule quand la ville est vide
+ * ou identique (evite « Alger (Alger) »).
+ */
+export function lieuCourt(ville: string | null | undefined, wilaya: string): string {
+  const v = (ville ?? '').trim();
+  return !v || v === wilaya ? wilaya : `${v} (${wilaya})`;
+}
+
+/** Ligne « Ville, wilaya de X » de l'onglet Infos ; la wilaya seule si la ville est vide ou identique. */
+export function lieuDetail(ville: string | null | undefined, wilaya: string, motWilaya: string): string {
+  const v = (ville ?? '').trim();
+  return !v || v === wilaya ? `${motWilaya} ${wilaya}` : `${v}, ${motWilaya} ${wilaya}`;
+}
