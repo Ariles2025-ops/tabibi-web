@@ -1,14 +1,15 @@
+import { lieuCourt } from '../fiche-medecin/fiche-infos';
 import { Component, OnDestroy, OnInit, PLATFORM_ID, inject, signal } from '@angular/core';
 import { CommonModule, DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Meta, Title } from '@angular/platform-browser';
 import { ACCUEIL_AR, ACCUEIL_FR, referencerAccueil } from '../seo/marque';
 import { SPECIALITES_SEO, WILAYAS_SEO } from '../seo/referentiel-seo';
-import { VISIO_ACTIVE } from '../lancement';
+import { VISIO_ACTIVE, inscriptionFermee } from '../lancement';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subject, Subscription, catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
-import { AnnuaireService, Medecin } from './annuaire.service';
+import { AnnuaireService, CommuneApi, Medecin } from './annuaire.service';
 import { AuthService } from '../auth/auth.service';
 
 /** Une wilaya du referentiel (assets/referentiel.json) : code officiel + libelle FR. */
@@ -77,6 +78,13 @@ const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=dz.tabibi.app
                 <option *ngFor="let s of specialites()" [value]="s.slug">{{ nomSpecialite(s.slug, s.nom) }}</option>
               </select>
             </label>
+            <label class="dl-chip" *ngIf="wilaya && communes().length">
+              <i class="fa fa-location-dot" aria-hidden="true"></i>
+              <select [(ngModel)]="commune" (change)="surCommune()" [attr.aria-label]="t('Commune', 'البلدية')">
+                <option value="">{{ t('Toutes les communes', 'جميع البلديات') }}</option>
+                <option *ngFor="let c of communes()" [value]="c.slug">{{ c.nom }}</option>
+              </select>
+            </label>
           </div>
           <div class="hero-stores">
             <a class="store" [href]="googlePlay" target="_blank" rel="noopener">
@@ -115,7 +123,7 @@ const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=dz.tabibi.app
         </div>
       </div>
 
-      <a routerLink="/praticien" *ngIf="!enRecherche" style="display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding:12px 14px;background:#fff;border:1.5px dashed var(--pastille-bd);border-radius:var(--r12);color:var(--ink);text-decoration:none;font-size:13px">
+      <a [routerLink]="ar() ? '/ar/praticien' : '/praticien'" *ngIf="!enRecherche" style="display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding:12px 14px;background:#fff;border:1.5px dashed var(--pastille-bd);border-radius:var(--r12);color:var(--ink);text-decoration:none;font-size:13px">
         <span><i class="fa fa-user-doctor" style="margin-inline-end:6px;color:var(--vert)"></i> {{ t('Vous êtes praticien ? Réclamez votre fiche', 'هل أنت طبيب؟ طالِب بصفحتك') }}</span>
         <i class="fa fa-arrow-right" style="opacity:.7"></i>
       </a>
@@ -206,13 +214,13 @@ const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=dz.tabibi.app
             <div style="flex:1;min-width:0">
               <div class="doc-name" dir="auto">{{ m.nomComplet }}</div>
               <div class="doc-spec"><i class="fa fa-stethoscope fa-xs"></i>{{ specialiteDe(m) }}</div>
-              <div class="doc-loc"><i class="fa fa-location-dot fa-xs"></i>{{ m.ville || wilayaDe(m) }} ({{ wilayaDe(m) }})</div>
+              <div class="doc-loc"><i class="fa fa-location-dot fa-xs"></i>{{ lieuCourt(m.ville, wilayaDe(m)) }}</div>
             </div>
           </div>
           <div class="doc-footer">
             <span *ngIf="m.reservable" class="badge-reservable" style="display:inline-flex;align-items:center;gap:6px;background:var(--green-l);color:var(--green);font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px"><i class="fa fa-calendar-check fa-xs" aria-hidden="true"></i>{{ t('Réservable en ligne', 'الحجز متاح عبر الإنترنت') }}</span>
             <span *ngIf="!m.reservable"></span>
-            <span class="btn btn-sm doc-btn-ghost"><i class="fa fa-arrow-right"></i> {{ t('Voir la fiche', 'عرض الصفحة') }}</span>
+            <span class="btn btn-sm doc-btn-ghost"><i class="fa fa-arrow-right"></i> {{ t('Voir la fiche', 'عرض الملف') }}</span>
           </div>
         </article>
       </div>
@@ -222,14 +230,18 @@ const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=dz.tabibi.app
         <div class="docs-gate__card">
           <span class="docs-gate__ic"><i class="fa fa-lock" aria-hidden="true"></i></span>
           <h3>{{ texteNombre() }}</h3>
-          <p>{{ t("La liste des médecins et leurs disponibilités sont réservées aux membres de Ndawik — c'est gratuit.", 'قائمة الأطباء ومواعيدهم المتاحة مخصّصة لأعضاء نداويك — والتسجيل مجاني.') }}</p>
+          <p *ngIf="inscriptionOuverte()">{{ t("La liste des médecins et leurs disponibilités sont réservées aux membres de Ndawik — c'est gratuit.", 'قائمة الأطباء ومواعيدهم المتاحة مخصّصة لأعضاء نداويك — والتسجيل مجاني.') }}</p>
+          <p *ngIf="!inscriptionOuverte()">{{ t("La liste des médecins et leurs disponibilités sont réservées aux membres de Ndawik. Connectez-vous avec votre numéro de téléphone (code SMS) : votre compte est créé automatiquement.", 'قائمة الأطباء ومواعيدهم المتاحة مخصّصة لأعضاء نداويك. سجّل الدخول برقم هاتفك (رمز SMS): يُنشأ حسابك تلقائيًا.') }}</p>
           <div class="docs-gate__btns">
-            <a class="bouton" (click)="sInscrire()" tabindex="0" role="button" style="cursor:pointer">{{ t('Créer un compte', 'إنشاء حساب') }}</a>
+            <a *ngIf="inscriptionOuverte()" class="bouton" (click)="sInscrire()" tabindex="0" role="button" style="cursor:pointer">{{ t('Créer un compte', 'إنشاء حساب') }}</a>
             <a class="bouton-secondaire" (click)="seConnecter()" tabindex="0" role="button" style="cursor:pointer">{{ t('Se connecter', 'تسجيل الدخول') }}</a>
           </div>
         </div>
       </div>
 
+      </div>
+      <div *ngIf="connecte() && !charge() && resultats().length > 0 && resteAcharger()" style="text-align:center;padding:20px var(--gutter)">
+        <button type="button" class="bouton-secondaire" (click)="voirPlus()" [disabled]="chargePlus()" style="cursor:pointer">{{ chargePlus() ? t('Chargement…', 'جارٍ التحميل…') : t('Voir plus de médecins', 'عرض المزيد من الأطباء') }}</button>
       </div>
       <p *ngIf="!charge() && !erreur() && resultats().length === 0" style="text-align:center;color:var(--text3);padding:32px var(--gutter)">
         {{ t('Aucun médecin trouvé. Essayez un autre nom ou une autre wilaya.', 'لم نعثر على أي طبيب. جرّب اسمًا آخر أو ولاية أخرى.') }}
@@ -286,7 +298,7 @@ const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=dz.tabibi.app
           <div style="font-size:24px;margin-bottom:10px;color:var(--vert)"><i class="fa fa-user-doctor"></i></div>
           <h2 style="font-size:18px;font-weight:800;color:var(--ink);margin-bottom:8px">{{ t('Vous êtes praticien ?', 'هل أنت طبيب؟') }}</h2>
           <p style="font-size:13px;color:var(--text2);margin-bottom:16px">{{ t('Réclamez votre fiche sur Ndawik et recevez vos rendez-vous en ligne.', 'طالِب بصفحتك على نداويك واستقبل مواعيدك عبر الإنترنت.') }}</p>
-          <a class="btn btn-primary btn-lg" routerLink="/praticien"><i class="fa fa-user-plus"></i> <span>{{ t('Faire une demande', 'تقديم طلب') }}</span></a>
+          <a class="btn btn-primary btn-lg" [routerLink]="ar() ? '/ar/praticien' : '/praticien'"><i class="fa fa-user-plus"></i> <span>{{ t('Faire une demande', 'تقديم طلب') }}</span></a>
         </div>
       </div>
     </section>
@@ -297,7 +309,7 @@ const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=dz.tabibi.app
         <details open><summary><span>{{ t("L'application est-elle gratuite ?", 'هل التطبيق مجاني؟') }}</span><span class="pl" aria-hidden="true">+</span></summary><p>{{ t('Oui, Ndawik est 100 % gratuite pour les patients. Vous réglez uniquement la consultation, directement au cabinet — en espèces ou avec la carte Chifa.', 'نعم، نداويك مجاني 100% للمرضى. لا تدفع إلا ثمن الاستشارة، مباشرة في العيادة — نقدًا أو ببطاقة الشفاء.') }}</p></details>
         <details><summary><span>{{ t("Comment savez-vous qu'un médecin est fiable ?", 'كيف تتأكدون من أن الطبيب موثوق؟') }}</span><span class="pl" aria-hidden="true">+</span></summary><p>{{ t("Un praticien qui rejoint Ndawik fournit son numéro d'inscription à l'Ordre : notre équipe le vérifie avant d'activer son compte. Le badge « Vérifié » n'apparaît qu'après cette validation.", 'كل طبيب ينضم إلى نداويك يقدّم رقم تسجيله في نقابة الأطباء، ويتحقق منه فريقنا قبل تفعيل حسابه. ولا تظهر شارة « موثَّق » إلا بعد هذا التحقق.') }}</p></details>
         <details><summary><span>{{ t('Mes données de santé sont-elles protégées ?', 'هل بياناتي الصحية محمية؟') }}</span><span class="pl" aria-hidden="true">+</span></summary><p>{{ t("Vos informations sont chiffrées et ne sont accessibles qu'à vous et aux médecins que vous consultez, avec votre consentement.", 'معلوماتك مشفّرة، ولا يطّلع عليها إلا أنت والأطباء الذين تستشيرهم، بموافقتك.') }}</p></details>
-        <details><summary><span>{{ t('Je suis médecin, comment rejoindre Ndawik ?', 'أنا طبيب، كيف أنضم إلى نداويك؟') }}</span><span class="pl" aria-hidden="true">+</span></summary><p>{{ t('Réclamez votre fiche depuis la page', 'طالِب بصفحتك من صفحة') }} <a routerLink="/praticien" style="color:var(--vert);font-weight:700">{{ t('Vous êtes praticien ?', 'هل أنت طبيب؟') }}</a>{{ t(', gérez vos disponibilités et recevez vos rendez-vous en ligne.', '، ثم حدّد أوقات توفّرك واستقبل مواعيدك عبر الإنترنت.') }}</p></details>
+        <details><summary><span>{{ t('Je suis médecin, comment rejoindre Ndawik ?', 'أنا طبيب، كيف أنضم إلى نداويك؟') }}</span><span class="pl" aria-hidden="true">+</span></summary><p>{{ t('Réclamez votre fiche depuis la page', 'طالِب بصفحتك من صفحة') }} <a [routerLink]="ar() ? '/ar/praticien' : '/praticien'" style="color:var(--vert);font-weight:700">{{ t('Vous êtes praticien ?', 'هل أنت طبيب؟') }}</a>{{ t(', gérez vos disponibilités et recevez vos rendez-vous en ligne.', '، ثم حدّد أوقات توفّرك واستقبل مواعيدك عبر الإنترنت.') }}</p></details>
       </div>
     </section>
     </main>
@@ -441,7 +453,15 @@ export class AnnuaireComponent implements OnInit, OnDestroy {
   private saisie = new Subject<string>();
   private abonnementAuto: Subscription | null = null;
   /** Demandes de recherche : switchMap annule la requete precedente, seule la derniere met a jour la liste. */
-  private recherches = new Subject<void>();
+  private recherches = new Subject<number>();
+  /** Nombre de pages deja chargees (page 0 = premiere) et total reel renvoye par l'API (X-Total-Count). */
+  private pagesChargees = 1;
+  total = signal(0);
+  chargePlus = signal(false);
+  /** Filtre commune (slug), propose une fois la wilaya choisie. */
+  commune = '';
+  communes = signal<CommuneApi[]>([]);
+  private abonnementCommunes: Subscription | null = null;
   private abonnementRecherche: Subscription | null = null;
   /** Filtres passes dans l'URL (?specialite=…&wilaya=…), par exemple depuis les liens du pied de page. */
   private abonnementParams: Subscription | null = null;
@@ -453,20 +473,38 @@ export class AnnuaireComponent implements OnInit, OnDestroy {
   ngOnInit() {
     this.abonnementRecherche = this.recherches
       .pipe(
-        switchMap(() =>
-          this.service.rechercher(this.specialite, this.wilaya, this.q).pipe(
-            map((r) => ({ r, ok: true })),
-            catchError(() => of({ r: [] as Medecin[], ok: false })),
+        switchMap((page) =>
+          this.service.rechercherPage(this.specialite, this.wilaya, this.q, this.commune, page).pipe(
+            map((r) => ({ r, ok: true, page })),
+            catchError(() => of({ r: { medecins: [] as Medecin[], total: 0 }, ok: false, page })),
           ),
         ),
       )
-      .subscribe(({ r, ok }) => {
-        if (ok) this.resultats.set(r);
-        else this.erreur.set(this.t(
+      .subscribe(({ r, ok, page }) => {
+        if (ok) {
+          if (page === 0) this.resultats.set(r.medecins);
+          else {
+            const deja = new Set(this.resultats().map((m) => m.id));
+            this.resultats.set([...this.resultats(), ...r.medecins.filter((m) => !deja.has(m.id))]);
+          }
+          this.pagesChargees = page + 1;
+          this.total.set(Math.max(r.total, this.resultats().length));
+        } else if (page > 0) this.erreur.set(this.t(
+          'Impossible de charger la suite. Réessayez.',
+          'تعذّر تحميل المزيد. أعد المحاولة.',
+        ));
+        else {
+          // Echec d'une nouvelle recherche : ne pas laisser l'ancienne liste affichee sous l'erreur.
+          this.resultats.set([]);
+          this.total.set(0);
+          this.pagesChargees = 0;
+          this.erreur.set(this.t(
           'Connexion au serveur impossible. Vérifiez votre connexion internet et réessayez.',
           'تعذّر الاتصال بالخادم. تحقّق من اتصالك بالإنترنت وأعد المحاولة.',
-        ));
+          ));
+        }
         this.charge.set(false);
+        this.chargePlus.set(false);
       });
     // Accueil francais (/) <-> arabe (/ar) pour les moteurs de recherche.
     const ar = this.ar();
@@ -484,12 +522,18 @@ export class AnnuaireComponent implements OnInit, OnDestroy {
       .pipe(catchError(() => of<Referentiel>({ wilayas: [], specialites: [] })))
       .subscribe((ref) => {
         this.wilayas.set(ref?.wilayas ?? []);
-        this.specialites.set(ref?.specialites ?? []);
+        // Tri alphabetique du libelle affiche, selon la langue de la page (accents ignores en francais).
+        const langue = this.ar() ? 'ar' : 'fr';
+        this.specialites.set(
+          [...(ref?.specialites ?? [])].sort((a, b) =>
+            this.nomSpecialite(a.slug, a.nom).localeCompare(this.nomSpecialite(b.slug, b.nom), langue),
+          ),
+        );
       });
     // Pas de chargement par defaut : l'accueil n'affiche aucun medecin tant qu'on ne cherche pas.
     // Etat de connexion : determine si les resultats sont visibles ou floutes.
     this.auth.pret().then(() => this.connecte.set(this.auth.estConnecte()));
-    // Filtres de l'URL : appliques a l'arrivee et a chaque changement (liens « Spécialités » / « Villes » du pied de page).
+    // Filtres de l'URL : appliques a l'arrivee et a chaque changement (liens « Spécialités » / « Wilayas » du pied de page).
     this.abonnementParams = this.route.queryParamMap.subscribe((p) => {
       const specialite = p.get('specialite');
       const wilaya = p.get('wilaya');
@@ -498,6 +542,8 @@ export class AnnuaireComponent implements OnInit, OnDestroy {
       this.q = q ?? '';
       this.specialite = specialite ?? '';
       this.wilaya = wilaya ?? '';
+      this.commune = '';
+      this.chargerCommunes();
       this.auth.pret().then(() => {
         this.connecte.set(this.auth.estConnecte());
         this.lancerRecherche();
@@ -508,12 +554,13 @@ export class AnnuaireComponent implements OnInit, OnDestroy {
     this.abonnementAuto = this.saisie
       .pipe(
         debounceTime(250),
-        map((t) => t.trim()),
-        distinctUntilChanged(),
-        switchMap((t) =>
+        // Les suggestions respectent la specialite et la wilaya deja choisies (comme la liste principale).
+        map((t) => ({ t: t.trim(), s: this.specialite, w: this.wilaya })),
+        distinctUntilChanged((a, b) => a.t === b.t && a.s === b.s && a.w === b.w),
+        switchMap(({ t, s, w }) =>
           t.length < 2
             ? of<Medecin[]>([])
-            : this.service.rechercher(undefined, undefined, t).pipe(
+            : this.service.rechercher(s || undefined, w || undefined, t).pipe(
                 map((liste) => liste.slice(0, 6)),
                 catchError(() => of<Medecin[]>([])),
               ),
@@ -528,6 +575,7 @@ export class AnnuaireComponent implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.abonnementRecherche?.unsubscribe();
     this.abonnementRecherche = null;
+    this.abonnementCommunes?.unsubscribe();
     this.abonnementAuto?.unsubscribe();
     this.abonnementAuto = null;
     this.abonnementParams?.unsubscribe();
@@ -562,13 +610,45 @@ export class AnnuaireComponent implements OnInit, OnDestroy {
   /** Changement d'un des deux <select> : ferme l'autocompletion et relance la recherche combinee (texte + specialite + wilaya). */
   surFiltre() {
     this.suggestionsVisibles.set(false);
+    this.suggestions.set([]); // anciennes suggestions hors criteres : ne pas les reafficher au focus
+    this.commune = '';
+    this.chargerCommunes();
     this.rechercher();
+  }
+
+  /** Changement du <select> commune : relance la recherche avec le filtre commune. */
+  surCommune() {
+    this.rechercher();
+  }
+
+  /** Alimente le <select> commune (GET /api/medecins/communes) une fois la wilaya choisie. */
+  private chargerCommunes() {
+    this.abonnementCommunes?.unsubscribe();
+    this.communes.set([]);
+    if (!this.wilaya) return;
+    this.abonnementCommunes = this.service.communes(this.specialite, this.wilaya)
+      .pipe(catchError(() => of<CommuneApi[]>([])))
+      .subscribe((l) => this.communes.set(l ?? []));
+  }
+
+  /** « Voir plus de médecins » : ajoute la page suivante a la liste. */
+  voirPlus() {
+    if (this.chargePlus()) return;
+    this.chargePlus.set(true);
+    this.erreur.set('');
+    this.recherches.next(this.pagesChargees);
+  }
+
+  /** Reste-t-il des medecins a charger ? */
+  resteAcharger(): boolean {
+    return this.resultats().length < this.total();
   }
 
   /** Bouton « Se connecter » du cadenas sur les resultats floutes. */
   seConnecter() { this.auth.seConnecter(); }
   /** « Créer un compte » : formulaire d'inscription (en pre-lancement, page /bientot). */
   sInscrire() { this.auth.sInscrireParEmail(); }
+  inscriptionOuverte() { return !inscriptionFermee(); }
 
   /** Clic sur le bouton « Rechercher » : lance la recherche et fait defiler vers la liste des resultats. */
   lancerRecherche() {
@@ -588,7 +668,7 @@ export class AnnuaireComponent implements OnInit, OnDestroy {
   rechercher() {
     this.charge.set(true);
     this.erreur.set('');
-    this.recherches.next();
+    this.recherches.next(0);
   }
 
   /** Texte affiche selon la langue de la page : francais sur /, arabe sur /ar. */
@@ -608,13 +688,13 @@ export class AnnuaireComponent implements OnInit, OnDestroy {
 
   /** Specialite et wilaya d'un medecin renvoye par l'API, traduites sur /ar quand c'est possible. */
   specialiteDe(m: Medecin): string { return this.nomSpecialite(m.specialiteSlug, m.specialiteFr); }
+  lieuCourt = lieuCourt;
   wilayaDe(m: Medecin): string { return this.nomWilaya(m.wilayaCode, m.wilayaFr); }
 
   /** « 3 médecins trouvés » / « 50+ … » : nombre de medecins, accorde en francais ou en arabe. */
   texteNombre(): string {
-    const n = this.resultats().length;
-    if (!this.ar()) return n >= 50 ? '50+ médecins trouvés' : `${n} ${n > 1 ? 'médecins trouvés' : 'médecin trouvé'}`;
-    if (n >= 50) return 'أكثر من 50 طبيبًا';
+    const n = Math.max(this.total(), this.resultats().length);
+    if (!this.ar()) return `${n} ${n > 1 ? 'médecins trouvés' : 'médecin trouvé'}`;
     if (n === 1) return 'طبيب واحد';
     if (n === 2) return 'طبيبان';
     return n <= 10 ? `${n} أطباء` : `${n} طبيبًا`;
@@ -622,9 +702,6 @@ export class AnnuaireComponent implements OnInit, OnDestroy {
 
   /** Compteur a cote du titre des resultats. */
   texteCompte(): string {
-    if (this.resultats().length >= 50 && this.connecte()) {
-      return this.t('50 premiers résultats — affinez votre recherche', 'أول 50 نتيجة — دقّق بحثك');
-    }
     return this.texteNombre();
   }
 
