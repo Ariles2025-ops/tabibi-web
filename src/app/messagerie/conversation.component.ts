@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { EMPTY, Subscription, catchError, switchMap, timer } from 'rxjs';
+import { instantLisible } from '../partage/dates-lisibles';
 import { AnnuaireService } from '../annuaire/annuaire.service';
 import { AuthService } from '../auth/auth.service';
 import { RoleService } from '../auth/role.service';
@@ -41,9 +42,9 @@ const INTERVALLE_RAFRAICHISSEMENT_MS = 30_000;
           <li *ngFor="let m of messages()" [class.message-moi]="estDeMoi(m)" [class.message-autre]="!estDeMoi(m)">
             <p style="margin:0;white-space:pre-wrap">{{ m.contenu }}</p>
             <span style="display:block;margin:4px 0 0;color:var(--text3);font-size:.85rem">
-              <ng-container *ngIf="!m.envoyeLe">{{ l.t('date inconnue', 'تاريخ غير معروف') }}</ng-container>
-              <ng-container *ngIf="m.envoyeLe && !l.ar()">{{ m.envoyeLe | date:'d MMMM à HH:mm' }}</ng-container>
-              <span *ngIf="m.envoyeLe && l.ar()" dir="ltr">{{ m.envoyeLe | date:'dd/MM/yyyy HH:mm' }}</span>
+              <ng-container *ngIf="!dateLisible(m.envoyeLe)">{{ l.t('date inconnue', 'تاريخ غير معروف') }}</ng-container>
+              <ng-container *ngIf="dateLisible(m.envoyeLe) && !l.ar()">{{ m.envoyeLe | date:'d MMMM à HH:mm' }}</ng-container>
+              <span *ngIf="dateLisible(m.envoyeLe) && l.ar()" dir="ltr">{{ m.envoyeLe | date:'dd/MM/yyyy HH:mm' }}</span>
               <ng-container *ngIf="estDeMoi(m) && m.luLe"> · {{ l.t('lu', 'مقروءة') }}</ng-container>
             </span>
           </li>
@@ -265,6 +266,9 @@ export class ConversationComponent implements OnInit, OnDestroy {
   }
 
   /** Vrai si le message a ete ecrit par l'utilisateur connecte (bulle a droite). */
+  /** Vrai si la date d'envoi est lisible ; sinon « date inconnue » au lieu d'une erreur du filtre `date`. */
+  dateLisible = (iso: string | null | undefined) => instantLisible(iso) !== null;
+
   estDeMoi(m: Message): boolean {
     return m.auteurId === this.moi();
   }

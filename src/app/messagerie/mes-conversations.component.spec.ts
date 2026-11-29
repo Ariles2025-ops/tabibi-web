@@ -216,4 +216,16 @@ describe('MesConversationsComponent', () => {
     const ids = Array.from(fixture.nativeElement.querySelectorAll('a[href^="/messagerie/"]')).map((a) => (a as HTMLAnchorElement).getAttribute('href'));
     expect(ids).toEqual(['/messagerie/c1', '/messagerie/c3', '/messagerie/c2', '/messagerie/c4']);
   });
+
+  it('traite une date illisible comme absente (comme l appli) : « Aucun message » ou « Ouverte le », sans erreur', async () => {
+    service.mesConversations.and.returnValue(of([
+      { ...RECENTE, dernierMessageLe: 'pas-une-date', creeLe: 'n-importe-quoi' },
+      { ...ANCIENNE, dernierMessageLe: 'pas-une-date', creeLe: '2026-09-10T10:00:00Z' },
+    ]));
+    await afficher();
+
+    expect(texte()).toContain('Aucun message');
+    expect(texte()).toContain('Ouverte le');
+    expect(texte()).not.toContain('Dernier message le');
+  });
 });
