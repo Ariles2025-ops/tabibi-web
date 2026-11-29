@@ -10,7 +10,7 @@ import { DUREE_MAX_MINUTES, DUREE_MIN_MINUTES } from '../secretaire/secretaire.s
 import { ApiDisponibleService } from '../partage/api-disponible.service';
 import { LangueService } from '../partage/langue.service';
 import { RdvTelephoneComponent } from './rdv-telephone.component';
-import { RdvTelephone, ResultatSemaineType, SemaineType } from './semaine-type';
+import { JOURS_SEMAINE, RdvTelephone, ResultatSemaineType, SemaineType } from './semaine-type';
 import { SemaineTypeComponent } from './semaine-type.component';
 import { RendezVous } from '../rendezvous/rendezvous.service';
 import { grouperParJour, instantAlger, valeurDateHeureLocale, styleOnglet } from './agenda-utils';
@@ -131,8 +131,8 @@ const SERIE_MAX = 48;
           <span>
             <strong style="color:var(--ink)">{{ c.debut | date:'HH:mm':'+0100' }}</strong>
             <span style="color:var(--text3)"> · {{ c.dureeMinutes }} min</span>
-            <span *ngIf="c.disponible" style="display:inline-block;margin-left:8px;background:var(--blue-l);color:var(--blue-d);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600">{{ langue.t('Libre', 'متاح') }}</span>
-            <span *ngIf="!c.disponible" style="display:inline-block;margin-left:8px;background:var(--red-l);color:var(--red);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600">{{ langue.t('Réservé', 'محجوز') }}</span>
+            <span *ngIf="c.disponible" style="display:inline-block;margin-inline-start:8px;background:var(--blue-l);color:var(--blue-d);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600">{{ langue.t('Libre', 'متاح') }}</span>
+            <span *ngIf="!c.disponible" style="display:inline-block;margin-inline-start:8px;background:var(--red-l);color:var(--red);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600">{{ langue.t('Réservé', 'محجوز') }}</span>
           </span>
           <ng-container *ngIf="c.disponible">
             <span *ngIf="aConfirmer() === c.id" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -213,8 +213,12 @@ export class GestionCreneauxComponent implements OnChanges {
     this.charger();
   }
 
+  /** RDV pris au telephone enregistre : confirmation visible, comme « Rendez-vous enregistré » de l'appli. */
   rdvEnregistre() {
     this.rdvPour.set(null);
+    this.succes.set(null);
+    this.erreur.set('');
+    this.succesSerie.set(this.langue.t('Rendez-vous enregistré.', 'تم تسجيل الموعد.'));
     this.charger();
     this.rdvPris.emit();
   }
@@ -318,7 +322,40 @@ export class GestionCreneauxComponent implements OnChanges {
       return;
     }
     this.ouverture.set(true);
+    if (debuts.length > 1 && this.source().semaineType && this.api.semaineType()) {
+      this.ouvrirEnLot(debuts, duree);
+      return;
+    }
     this.ouvrirSuivant(debuts, 0, duree);
+  }
+
+  /**
+   * Ouvre toute la serie en un seul appel (route « semaine type » sur une seule date) : l'API n'alerte alors
+   * qu'une fois les patients en liste d'attente, au lieu d'une alerte par creneau. Route absente (404) :
+   * retour a l'ouverture creneau par creneau.
+   */
+  private ouvrirEnLot(debuts: Date[], duree: number) {
+    const jour = JOURS_SEMAINE[new Date(`${this.serieDate}T00:00:00Z`).getUTCDay()].code;
+    const corps: SemaineType = {
+      jours: [jour],
+      debut: valeurDateHeureLocale(debuts[0]).slice(11),
+      fin: this.serieFin,
+      dureeMinutes: duree,
+      aPartirDu: this.serieDate,
+      nombreSemaines: 1,
+    };
+    this.source().semaineType!(corps).subscribe({
+      next: (r) => this.terminerSerie(r.crees, r.ignores),
+      error: (e: HttpErrorResponse) => {
+        if (e.status === 404) {
+          this.api.semaineType.set(false);
+          this.ouvrirSuivant(debuts, 0, duree);
+          return;
+        }
+        this.ouverture.set(false);
+        this.traiterErreurOuverture(e);
+      },
+    });
   }
 
   supprimer(c: Creneau) {
