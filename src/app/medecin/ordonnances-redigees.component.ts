@@ -7,11 +7,14 @@ import { LangueService } from '../partage/langue.service';
 import { SelecteurLangueComponent } from '../partage/selecteur-langue.component';
 import { AuthService } from '../auth/auth.service';
 import { Ordonnance } from '../ordonnances/ordonnance.service';
-import { libelleStatutOrdonnance } from '../ordonnances/statut-ordonnance';
+import { estStatutOrdonnance, libelleStatutOrdonnance, motifAnnulationPropre } from '../ordonnances/statut-ordonnance';
 import { BadgeStatutOrdonnanceComponent } from '../ordonnances/badge-statut-ordonnance.component';
 import { MedecinService } from './medecin.service';
 import { PatientsService, RepertoirePatients, nomPatient } from './patients.service';
 import { instantLisible } from '../partage/dates-lisibles';
+
+/** Longueur maximale du motif d'annulation (Ordonnance.LONGUEUR_MAX_MOTIF de l'API ; au-dela, 400). */
+export const LONGUEUR_MAX_MOTIF = 300;
 
 /** Ordonnances emises par le medecin connecte (GET /api/medecin/ordonnances), avec le nom du patient. */
 @Component({
@@ -38,20 +41,21 @@ import { instantLisible } from '../partage/dates-lisibles';
               <span style="color:var(--text3)"><span [attr.dir]="l.ar() ? 'ltr' : null">{{ o.emiseLe | date:(l.ar() ? 'dd/MM/yyyy HH:mm' : 'EEEE d MMMM yyyy à HH:mm') }}</span></span>
               <span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px">
                 <app-badge-statut-ordonnance [statut]="o.statut" [arabe]="l.ar()" />
-                <span *ngIf="o.statut === 'ANNULEE' && o.motifAnnulation" style="color:var(--text3);font-size:13px">{{ l.t('Motif :', 'السبب:') }} {{ o.motifAnnulation }}</span>
-                <span *ngIf="o.statut === 'DELIVREE' && dateLisible(o.delivreeLe)" style="color:var(--text3);font-size:13px">{{ l.t('le', 'في') }} <span [attr.dir]="l.ar() ? 'ltr' : null">{{ o.delivreeLe | date:(l.ar() ? 'dd/MM/yyyy' : 'd MMMM yyyy') }}</span></span>
+                <span *ngIf="est(o.statut, 'ANNULEE') && motifAnnulation(o.motifAnnulation)" style="color:var(--text3);font-size:13px">{{ l.t('Motif :', 'السبب:') }} {{ motifAnnulation(o.motifAnnulation) }}</span>
+                <span *ngIf="est(o.statut, 'DELIVREE') && dateLisible(o.delivreeLe)" style="color:var(--text3);font-size:13px">{{ l.t('le', 'في') }} <span [attr.dir]="l.ar() ? 'ltr' : null">{{ o.delivreeLe | date:(l.ar() ? 'dd/MM/yyyy' : 'd MMMM yyyy') }}</span></span>
               </span>
             </span>
             <code style="font-size:1rem;letter-spacing:.1em;color:var(--blue-d);background:var(--blue-l);border-radius:999px;padding:4px 12px">{{ o.codeVerification }}</code>
           </a>
-          <div *ngIf="o.statut === 'EMISE'" style="padding:0 16px 14px">
+          <div *ngIf="est(o.statut, 'EMISE')" style="padding:0 16px 14px">
             <button *ngIf="aAnnuler() !== o.id" type="button" class="bouton-secondaire" (click)="demanderAnnulation(o)"
                     [disabled]="enCours() !== null" style="color:var(--red)">{{ l.t('Annuler', 'إلغاء') }}</button>
             <div *ngIf="aAnnuler() === o.id" class="confirmation-annulation"
                  style="background:var(--red-l);border-radius:var(--r12);padding:12px;display:grid;gap:8px">
               <strong style="color:var(--red)">{{ l.t('Annuler cette ordonnance ? Le patient en sera informé et elle ne pourra plus être délivrée.', 'إلغاء هذه الوصفة؟ سيتم إعلام المريض ولن يمكن صرفها بعد الآن.') }}</strong>
               <label style="display:grid;gap:4px;color:var(--text2);font-size:14px">{{ l.t('Motif (facultatif)', 'السبب (اختياري)') }}
-                <textarea class="champ" rows="2" [(ngModel)]="motif" name="motif-{{ o.id }}" maxlength="500"></textarea>
+                <textarea class="champ" rows="2" [(ngModel)]="motif" name="motif-{{ o.id }}" [maxlength]="LONGUEUR_MAX_MOTIF"></textarea>
+                <small data-testid="compteur-motif" style="color:var(--text3)">{{ motif.length }} / {{ LONGUEUR_MAX_MOTIF }}</small>
               </label>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <button type="button" class="bouton" (click)="confirmerAnnulation(o)" [disabled]="enCours() !== null">
@@ -84,6 +88,8 @@ export class OrdonnancesRedigeesComponent implements OnInit {
   aAnnuler = signal<string | null>(null);
   /** Ordonnance en cours d'annulation cote serveur, ou null. */
   enCours = signal<string | null>(null);
+  /** Longueur maximale du motif d'annulation acceptee par l'API (au-dela : 400). */
+  readonly LONGUEUR_MAX_MOTIF = LONGUEUR_MAX_MOTIF;
   motif = '';
 
   ngOnInit() {
@@ -111,6 +117,9 @@ export class OrdonnancesRedigeesComponent implements OnInit {
   nom(patientId: string): string {
     return nomPatient(this.repertoire(), patientId, this.l.ar());
   }
+
+  readonly est = estStatutOrdonnance;
+  readonly motifAnnulation = motifAnnulationPropre;
 
   libelleStatut(statut: string): string {
     return libelleStatutOrdonnance(statut);

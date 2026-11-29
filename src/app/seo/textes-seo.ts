@@ -26,6 +26,7 @@ export interface TextesSeo {
   medecinsA: (w: string) => string;
   specA: (s: string, w: string) => string;
   nombre: (n: number) => string;
+  voirPlus: string;
   autreWilaya: (s: string) => string;
   specialitesA: (w: string, autres: boolean) => string;
   q1: (cible: string) => string;
@@ -83,12 +84,13 @@ const fr: TextesSeo = {
   q2: 'Faut-il payer en ligne ?',
   r2: "Non. La consultation se règle au cabinet, en espèces ou avec la carte Chifa selon le praticien. Aucun prépaiement n'est demandé.",
   q3: 'Je suis praticien, comment apparaître ici ?',
-  r3: 'Retrouvez votre fiche et créez votre compte sur la page',
+  r3: 'Retrouvez votre fiche et rejoignez Ndawik depuis la page',
   praticien: 'Vous êtes praticien ?',
   suffixeTitre: 'prendre rendez-vous',
   medecinsA: (w) => `Médecins à ${w}`,
   specA: (s, w) => `${s} à ${w}`,
-  nombre: (n) => (n >= 50 ? '50 premiers résultats' : `${n} ${n > 1 ? 'praticiens' : 'praticien'}`),
+  nombre: (n) => `${n} ${n > 1 ? 'praticiens' : 'praticien'}`,
+  voirPlus: 'Voir plus',
   autreWilaya: (s) => `${s} dans une autre wilaya`,
   specialitesA: (w, autres) => `${autres ? 'Autres spécialités' : 'Spécialités'} à ${w}`,
   q1: (cible) => `Comment prendre rendez-vous ${cible} ?`,
@@ -115,7 +117,7 @@ const fr: TextesSeo = {
   pharmacies: 'Pharmacies',
   chargementPharma: 'Chargement des pharmacies…',
   aucunPharma: 'Aucune pharmacie référencée pour le moment.',
-  nombrePharma: (n) => (n >= 50 ? '50 premiers résultats' : `${n} ${n > 1 ? 'pharmacies' : 'pharmacie'}`),
+  nombrePharma: (n) => `${n} ${n > 1 ? 'pharmacies' : 'pharmacie'}`,
   autresPharmacies: 'Autres pharmacies',
   pharmaciesA: (w) => `Pharmacies à ${w}`,
   pharmaciesIntro: "Les pharmacies ont leur propre rubrique, à part des médecins : adresses par wilaya, et bientôt la recherche de médicaments avec Dawini.",
@@ -141,12 +143,13 @@ const ar: TextesSeo = {
   q2: 'هل يجب الدفع عبر الإنترنت؟',
   r2: 'لا. تُدفع الاستشارة في العيادة نقدًا أو ببطاقة الشفاء حسب الطبيب. لا يُطلب أي دفع مسبق.',
   q3: 'أنا طبيب، كيف أظهر هنا؟',
-  r3: 'ابحث عن صفحتك وأنشئ حسابك عبر صفحة',
+  r3: 'ابحث عن صفحتك وانضم إلى نداويك عبر صفحة',
   praticien: 'هل أنت طبيب؟',
   suffixeTitre: 'احجز موعدك',
   medecinsA: (w) => `أطباء في ${w}`,
   specA: (s, w) => `${s} في ${w}`,
-  nombre: (n) => (n >= 50 ? 'أول 50 نتيجة' : `${n} طبيب`),
+  nombre: (n) => `${n} طبيب`,
+  voirPlus: 'عرض المزيد',
   autreWilaya: (s) => `${s} في ولاية أخرى`,
   specialitesA: (w, autres) => `${autres ? 'تخصصات أخرى' : 'التخصصات'} في ${w}`,
   q1: (cible) => `كيف أحجز موعدًا ${cible}؟`,
@@ -173,7 +176,7 @@ const ar: TextesSeo = {
   pharmacies: 'الصيدليات',
   chargementPharma: 'جارٍ تحميل قائمة الصيدليات…',
   aucunPharma: 'لا توجد صيدليات مسجلة حاليًا.',
-  nombrePharma: (n) => (n >= 50 ? 'أول 50 نتيجة' : `${n} صيدلية`),
+  nombrePharma: (n) => `${n} صيدلية`,
   autresPharmacies: 'صيدليات أخرى',
   pharmaciesA: (w) => `الصيدليات في ${w}`,
   pharmaciesIntro: 'للصيدليات قسم خاص بها منفصل عن الأطباء: العناوين حسب الولاية، وقريبًا البحث عن الأدوية مع دوايني.',

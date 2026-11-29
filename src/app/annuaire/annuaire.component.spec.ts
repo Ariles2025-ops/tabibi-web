@@ -1,10 +1,10 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Subject, map, of, throwError } from 'rxjs';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { ACCUEIL_AR } from '../seo/marque';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthService } from '../auth/auth.service';
 import { AnnuaireService, Medecin } from './annuaire.service';
 import { AnnuaireComponent } from './annuaire.component';
@@ -86,6 +86,20 @@ describe('AnnuaireComponent : cadenas sans resultat', () => {
     retour.next([{ id: 'a', nomComplet: 'A' } as Medecin]);
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).querySelector('.docs-gate')).not.toBeNull();
+  });
+
+  it('ville vide ou identique a la wilaya : « Alger », jamais « Alger (Alger) »', () => {
+    const retour = new Subject<Medecin[]>();
+    const fixture = creer(retour);
+    fixture.componentInstance.rechercher();
+    retour.next([
+      { id: 'a', nomComplet: 'A', ville: '', wilayaFr: 'Alger' } as Medecin,
+      { id: 'b', nomComplet: 'B', ville: 'Alger', wilayaFr: 'Alger' } as Medecin,
+      { id: 'c', nomComplet: 'C', ville: 'Bab Ezzouar', wilayaFr: 'Alger' } as Medecin,
+    ]);
+    fixture.detectChanges();
+    const lieux = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.doc-loc')).map((e) => e.textContent?.trim());
+    expect(lieux).toEqual(['Alger', 'Alger', 'Bab Ezzouar (Alger)']);
   });
 });
 
@@ -206,6 +220,20 @@ describe('AnnuaireComponent : accueil arabe', () => {
     expect(TestBed.inject(Title).getTitle()).toBe(ACCUEIL_AR.titre);
   });
 
+  it('en arabe, tous les liens « praticien » mènent à /ar/praticien (pas à la page française)', () => {
+    const el = creer('ar');
+    const liens = Array.from(el.querySelectorAll('main a[href$="/praticien"]')) as HTMLAnchorElement[];
+    expect(liens.length).toBeGreaterThanOrEqual(3);
+    for (const a of liens) expect(a.getAttribute('href')).toBe('/ar/praticien');
+  });
+
+  it('en français, les liens « praticien » restent sur /praticien', () => {
+    const el = creer();
+    const liens = Array.from(el.querySelectorAll('main a[href$="/praticien"]')) as HTMLAnchorElement[];
+    expect(liens.length).toBeGreaterThanOrEqual(3);
+    for (const a of liens) expect(a.getAttribute('href')).toBe('/praticien');
+  });
+
   it('sans langue, la page reste en francais (LTR) et propose les boutons Google Play / App Store', () => {
     const el = creer();
     const main = el.querySelector('main')!;
@@ -215,6 +243,36 @@ describe('AnnuaireComponent : accueil arabe', () => {
     expect(play.href).toBe('https://play.google.com/store/apps/details?id=dz.tabibi.app');
     expect(play.target).toBe('_blank');
     expect(main.querySelector('.hero-stores .store--bientot')!.getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
+describe('AnnuaireComponent : tri des specialites', () => {
+  it('trie les specialites par libelle sans tenir compte des accents (Pédiatre avant Psychiatre)', () => {
+    TestBed.configureTestingModule({
+      imports: [AnnuaireComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { estConnecte: () => false, pret: () => Promise.resolve() } },
+        { provide: AnnuaireService, useValue: {} },
+      ],
+    });
+    TestBed.inject(ActivatedRoute).snapshot.data = {};
+    const fixture = TestBed.createComponent(AnnuaireComponent);
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController).expectOne('/assets/referentiel.json').flush({
+      wilayas: [],
+      specialites: [
+        { slug: 'psychiatre', nom: 'Psychiatre' },
+        { slug: 'pediatre', nom: 'Pédiatre' },
+        { slug: 'nutritionniste', nom: 'Nutritionniste' },
+        { slug: 'nephrologue', nom: 'Néphrologue' },
+      ],
+    });
+    expect(fixture.componentInstance.specialites().map((s) => s.nom)).toEqual([
+      'Néphrologue', 'Nutritionniste', 'Pédiatre', 'Psychiatre',
+    ]);
   });
 });
 
@@ -279,4 +337,38 @@ describe('AnnuaireComponent : pagination et commune', () => {
     c.surCommune();
     expect(annuaire.rechercherPage.calls.mostRecent().args[3]).toBe('bab-ezzouar');
   });
+
+  it('l autocompletion du nom respecte la specialite et la wilaya choisies', fakeAsync(() => {
+    const annuaire = jasmine.createSpyObj<AnnuaireService>('AnnuaireService', ['rechercherPage', 'communes', 'rechercher']);
+    annuaire.communes.and.returnValue(of([]));
+    annuaire.rechercherPage.and.returnValue(of({ medecins: [], total: 0 }));
+    annuaire.rechercher.and.returnValue(of([]));
+    TestBed.configureTestingModule({
+      imports: [AnnuaireComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { estConnecte: () => false, pret: () => Promise.resolve() } },
+        { provide: AnnuaireService, useValue: annuaire },
+      ],
+    });
+    const fixture = TestBed.createComponent(AnnuaireComponent);
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    c.specialite = 'dermatologue';
+    c.wilaya = '31';
+    c.surFiltre();
+    c.q = 'Ben';
+    c.surSaisie();
+    tick(300);
+    expect(annuaire.rechercher).toHaveBeenCalledWith('dermatologue', '31', 'Ben');
+    // Meme texte apres changement de filtre : nouvelle requete avec le nouveau filtre.
+    c.wilaya = '16';
+    c.surFiltre();
+    c.surSaisie();
+    tick(300);
+    expect(annuaire.rechercher.calls.mostRecent().args).toEqual(['dermatologue', '16', 'Ben']);
+    tick(400);
+  }));
 });

@@ -119,7 +119,8 @@ describe('FicheMedecinComponent (messagerie, avis et liste d attente)', () => {
 
     expect(texte()).toContain('Dr Amina Belkacem');
     expect(texte()).toContain('Généraliste');
-    expect(texte()).toContain('Alger (Alger)');
+    expect(texte()).not.toContain('Alger (Alger)');
+    expect(texte()).toContain('Généraliste Alger');
     expect(boutonEcrire()).toBeDefined();
 
     boutonEcrire()!.click();
@@ -128,6 +129,21 @@ describe('FicheMedecinComponent (messagerie, avis et liste d attente)', () => {
     expect(messagerie.ouvrir).toHaveBeenCalledWith('m1');
     expect(naviguer).toHaveBeenCalledWith(['/messagerie', 'c1']);
     expect(auth.seConnecter).not.toHaveBeenCalled();
+  });
+
+  it('propose « Appeler » avec un lien tel: nettoyé quand le cabinet a un numéro, comme dans l\'appli', async () => {
+    annuaireSpy.medecin.and.returnValue(of({ ...MEDECIN, telephoneCabinet: '023 45.67-89' }));
+    await afficher();
+
+    const liens: HTMLAnchorElement[] = Array.from(fixture.nativeElement.querySelectorAll('a'));
+    const appeler = liens.find((a) => a.textContent?.includes('Appeler'));
+    expect(appeler?.getAttribute('href')).toBe('tel:023456789');
+    expect(liens.filter((a) => a.getAttribute('href') === 'tel:023456789').length).toBe(2);
+  });
+
+  it('n\'affiche pas « Appeler » sans numéro de cabinet', async () => {
+    await afficher();
+    expect(texte()).not.toContain('Appeler');
   });
 
   it('explique qu un rendez-vous avec le medecin est necessaire sur un 403', async () => {

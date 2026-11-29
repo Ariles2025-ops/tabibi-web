@@ -83,6 +83,13 @@ describe('ReponsesDemandeComponent', () => {
     return fixture.nativeElement.textContent;
   }
 
+  it('une reponse « Indisponible » n\'affiche jamais de prix, meme si l\'API en renvoie un', async () => {
+    service.reponses.and.returnValue(of([{ ...INDISPONIBLE, prixDa: 850 }]));
+    await afficher();
+    expect(texte()).toContain('Pharmacie du Centre');
+    expect(texte()).not.toContain('850');
+  });
+
   function bouton(libelle: string): HTMLButtonElement | undefined {
     const boutons: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('button'));
     return boutons.find((b) => b.textContent?.trim() === libelle);
@@ -147,6 +154,13 @@ describe('ReponsesDemandeComponent', () => {
     expect(texte()).toContain('date inconnue');
     expect(texte()).not.toContain('publiée le');
     expect(texte()).not.toContain('clôturée le');
+  });
+
+  it('propose la cloture meme si l API renvoie le statut en minuscules, comme l appli', async () => {
+    service.mesBesoins.and.returnValue(of([{ ...OUVERTE, statut: ' ouvert ' }]));
+    await afficher();
+
+    expect(boutonCloturer()).toBeDefined();
   });
 
   it('cloture la demande, confirme et retire le bouton', async () => {
@@ -221,6 +235,8 @@ describe('ReponsesDemandeComponent', () => {
       expect(items[0].textContent).toContain('غير متوفر');
       expect(items[1].textContent).toContain('متوفر');
       expect(items[1].textContent).not.toContain('Disponible ·');
+      expect(items[1].textContent).toContain('1 250 دج');
+      expect(items[1].textContent).not.toContain('DA');
       expect(texte()).not.toContain('Indisponible');
       const bouton = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button')).find((b) => b.textContent?.includes('إغلاق الطلب'));
       expect(bouton).toBeDefined();

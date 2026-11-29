@@ -92,7 +92,7 @@ function formulaireVide(): FormulaireReponse {
 
       <ul style="list-style:none;padding:0;margin:0;display:grid;gap:10px">
         <li *ngFor="let b of besoins()" style="background:#fff;box-shadow:var(--s1);border:1px solid var(--border);border-radius:12px;padding:14px">
-          <strong>{{ b.medicament }}</strong>
+          <strong>{{ nomMedicament(b) }}</strong>
           <span style="color:var(--text3)">
             · {{ wilaya(b.wilayaCode) }}<ng-container *ngIf="b.commune"> · {{ b.commune }}</ng-container>
             <ng-container *ngIf="dateLisible(b.publieLe); else dateInconnue">
@@ -122,7 +122,7 @@ function formulaireVide(): FormulaireReponse {
               </label>
             </fieldset>
             <div style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
-              <label style="display:grid;gap:4px;color:var(--text3);font-size:.9rem">
+              <label *ngIf="f.disponible !== false" class="champ-prix" style="display:grid;gap:4px;color:var(--text3);font-size:.9rem">
                 {{ l.t('Prix (DA)', 'السعر (دج)') }}
                 <input class="champ" type="number" min="0" step="1" [(ngModel)]="f.prixDa" [name]="'prix-' + b.id" [placeholder]="l.t('Ex. 850', 'مثال: 850')" style="color:var(--tbi-ink);font-size:1rem">
               </label>
@@ -139,6 +139,7 @@ function formulaireVide(): FormulaireReponse {
           </form>
         </li>
       </ul>
+      <p *ngIf="!wilayaCode && !recherchee() && !charge() && !erreur()" class="invite-wilaya" style="color:var(--text3)">{{ l.t('Choisissez votre wilaya pour voir les demandes.', 'اختر ولايتك لعرض الطلبات.') }}</p>
       <p *ngIf="recherchee() && !charge() && !erreur() && besoins().length === 0">{{ l.t('Aucune demande ouverte dans cette wilaya.', 'لا توجد طلبات مفتوحة في هذه الولاية.') }}</p>
 
       <section class="bloc-delivrance" style="margin:32px 0 0;padding:16px;background:#fff;box-shadow:var(--s1);border:1px solid var(--border);border-radius:var(--r16)">
@@ -153,10 +154,16 @@ function formulaireVide(): FormulaireReponse {
         </form>
 
         <div *ngIf="verification() as v" class="resultat-verification" style="margin:12px 0 0">
-          <ng-container [ngSwitch]="v.statut">
-            <p *ngSwitchCase="'DELIVREE'" style="color:var(--red);font-weight:600;margin:0">
+          <ng-container [ngSwitch]="statutVerifie(v.statut)">
+            <p *ngSwitchCase="'DELIVREE'" class="delivree-ok" [style.color]="vientDeDelivrer() ? 'var(--green)' : 'var(--red)'" style="font-weight:600;margin:0">
+              <ng-container *ngIf="vientDeDelivrer()">
+                <ng-container *ngIf="!l.ar()">Ordonnance délivrée<ng-container *ngIf="dateLisible(v.delivreeLe)"> le {{ v.delivreeLe | date:'d MMMM yyyy à HH:mm' }}</ng-container>.</ng-container>
+                <ng-container *ngIf="l.ar()">تم صرف الوصفة<ng-container *ngIf="dateLisible(v.delivreeLe)"> في <span dir="ltr">{{ v.delivreeLe | date:'dd/MM/yyyy HH:mm' }}</span></ng-container>.</ng-container>
+              </ng-container>
+              <ng-container *ngIf="!vientDeDelivrer()">
               <ng-container *ngIf="!l.ar()">Déjà délivrée<ng-container *ngIf="dateLisible(v.delivreeLe)"> le {{ v.delivreeLe | date:'d MMMM yyyy à HH:mm' }}</ng-container> : ne pas délivrer une nouvelle fois.</ng-container>
               <ng-container *ngIf="l.ar()">سبق صرفها<ng-container *ngIf="dateLisible(v.delivreeLe)"> في <span dir="ltr">{{ v.delivreeLe | date:'dd/MM/yyyy HH:mm' }}</span></ng-container> : لا تصرفها مرة أخرى.</ng-container>
+              </ng-container>
             </p>
             <p *ngSwitchCase="'ANNULEE'" style="color:var(--red);font-weight:600;margin:0">{{ l.t('Annulée par le médecin : ne pas délivrer.', 'ألغاها الطبيب: لا تصرفها.') }}</p>
             <p *ngSwitchCase="'EXPIREE'" style="color:var(--red);font-weight:600;margin:0">{{ l.t('Expirée : ordonnance plus valable, ne pas délivrer.', 'منتهية الصلاحية: الوصفة لم تعد صالحة، لا تصرفها.') }}</p>
@@ -173,7 +180,7 @@ function formulaireVide(): FormulaireReponse {
                   {{ delivranceEnCours() ? l.t('Enregistrement…', 'جارٍ الحفظ…') : l.t('Marquer comme délivrée', 'تسجيل الصرف') }}
                 </button>
               </ng-container>
-              <p *ngIf="!v.valide" style="color:var(--red);font-weight:600;margin:0">{{ l.t('Code inconnu.', 'رمز غير معروف.') }}</p>
+              <p *ngIf="!v.valide" style="color:var(--red);font-weight:600;margin:0">{{ l.t('Code inconnu : aucune ordonnance ne correspond à ce code.', 'رمز غير معروف: لا توجد أي وصفة تطابق هذا الرمز.') }}</p>
             </ng-container>
           </ng-container>
         </div>
@@ -187,6 +194,8 @@ export class EspacePharmacieComponent implements OnInit {
   /** Nom de la wilaya (referentiel) plutot que son code. */
   wilaya = (code: string | null | undefined): string => libelleWilaya(code, this.l.ar());
   l = inject(LangueService);
+  /** Nom du médicament demandé ; « Médicament » si l'API ne le renvoie pas (jamais vide ni « null »), comme l'appli. */
+  nomMedicament = (b: Pick<Besoin, 'medicament'>): string => b.medicament?.trim() || this.l.t('Médicament', 'دواء');
   dateLisible = (iso: string | null | undefined) => instantLisible(iso) !== null;
   private auth = inject(AuthService);
   private service = inject(DawiniService);
@@ -225,12 +234,19 @@ export class EspacePharmacieComponent implements OnInit {
   /** Verification / delivrance d'une ordonnance par son code. */
   codeOrdonnance = '';
   verification = signal<Verification | null>(null);
+  /** Vrai juste apres « Marquer comme delivree » : le statut DELIVREE est alors un succes, pas un refus (comme l'appli). */
+  vientDeDelivrer = signal(false);
   /** Code effectivement verifie (celui qu'on marquera delivre). */
   private codeVerifie = '';
   verificationEnCours = signal(false);
   delivranceEnCours = signal(false);
   succesOrdonnance = signal('');
   erreurOrdonnance = signal('');
+
+  /** Statut normalise (espaces retires, majuscules), comme `toUpperCase()` de l'appli (pharmacie_pages.dart). */
+  statutVerifie(statut: string | null | undefined): string {
+    return (statut ?? '').trim().toUpperCase();
+  }
 
   ngOnInit() {
     this.http
@@ -302,11 +318,13 @@ export class EspacePharmacieComponent implements OnInit {
       next: (v) => {
         this.verificationEnCours.set(false);
         this.codeVerifie = code;
+        this.vientDeDelivrer.set(false);
         this.verification.set(v);
       },
       error: (e: HttpErrorResponse) => {
         this.verificationEnCours.set(false);
         if (e.status === 404) {
+          this.vientDeDelivrer.set(false);
           this.verification.set({ valide: false, emiseLe: null, statut: null });
         } else {
           this.erreurOrdonnance.set(e.error?.erreur ?? this.l.t('La vérification a échoué, veuillez réessayer.', 'فشل التحقق، يرجى المحاولة مرة أخرى.'));
@@ -324,6 +342,7 @@ export class EspacePharmacieComponent implements OnInit {
     this.ordonnances.delivrer(this.codeVerifie).subscribe({
       next: (d) => {
         this.delivranceEnCours.set(false);
+        this.vientDeDelivrer.set(true);
         this.verification.set({ ...v, statut: d.statut, delivreeLe: d.delivreeLe });
         this.succesOrdonnance.set(this.l.t('Ordonnance marquée comme délivrée.', 'تم تسجيل صرف الوصفة.'));
       },
@@ -379,7 +398,8 @@ export class EspacePharmacieComponent implements OnInit {
     // Le nom vient du profil (l'API l'impose) ; sans profil, on oriente vers le formulaire de profil.
     const nomPharmacie = this.profil()?.nomComplet?.trim() ?? '';
     const prixSaisi = f.prixDa === null || f.prixDa === undefined ? '' : String(f.prixDa).trim();
-    const prixDa = prixSaisi === '' ? null : Number(prixSaisi);
+    // Un medicament indisponible n'a pas de prix : un prix reste eventuellement saisi avant de cocher « Non », on l'ecarte.
+    const prixDa = prixSaisi === '' || f.disponible === false ? null : Number(prixSaisi);
     const commentaire = f.commentaire.trim();
     this.succes.set('');
     if (!this.profil()) {
@@ -405,7 +425,7 @@ export class EspacePharmacieComponent implements OnInit {
       next: () => {
         this.enCours.set(null);
         this.repondus.update((ids) => new Set(ids).add(b.id));
-        this.succes.set(this.l.t(`Réponse envoyée pour « ${b.medicament} » : le patient est prévenu.`, `تم إرسال الرد بخصوص «${b.medicament}»: المريض مُبلَّغ.`));
+        this.succes.set(this.l.t(`Réponse envoyée pour « ${this.nomMedicament(b)} » : le patient est prévenu.`, `تم إرسال الرد بخصوص «${this.nomMedicament(b)}»: المريض مُبلَّغ.`));
         this.charger(b.wilayaCode);
       },
       error: (e: HttpErrorResponse) => {
