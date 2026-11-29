@@ -1,7 +1,9 @@
 import { Component, LOCALE_ID, OnInit, computed, inject, signal } from '@angular/core';
+import { lienTelephone } from '../fiche-medecin/fiche-infos';
 import { CommonModule, formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { DeplacerRendezVousComponent } from '../rendezvous/deplacer-rendez-vous.component';
 import { AnnuaireService, Creneau } from '../annuaire/annuaire.service';
@@ -11,9 +13,9 @@ import { GestionCreneauxComponent, SourceCreneaux } from '../medecin/gestion-cre
 import { PatientsService, RepertoirePatients, nomPatient, telephonePatient } from '../medecin/patients.service';
 import { LangueService } from '../partage/langue.service';
 import { SelecteurLangueComponent } from '../partage/selecteur-langue.component';
-import { abregerIdentifiant } from '../messagerie/messagerie.service';
+import { libelleMedecin } from '../messagerie/messagerie.service';
 import { RendezVous } from '../rendezvous/rendezvous.service';
-import { libelleStatutRendezVous, libelleStatutRendezVousAr } from '../rendezvous/statut-rendez-vous';
+import { estAbsent, libelleStatutRendezVous, libelleStatutRendezVousAr } from '../rendezvous/statut-rendez-vous';
 import { Rattachement, SecretaireService } from './secretaire.service';
 
 /**
@@ -70,11 +72,11 @@ import { Rattachement, SecretaireService } from './secretaire.service';
                 style="background:#fff;box-shadow:var(--s1);border:1px solid var(--border);border-radius:var(--r12);padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
               <div>
                 <strong style="color:var(--ink)">{{ r.debut | date:'HH:mm' }}</strong>
-                <span class="badge-statut" [style.background]="r.statut === 'ABSENT' ? 'var(--red-l)' : 'var(--blue-l)'" [style.color]="r.statut === 'ABSENT' ? 'var(--red)' : 'var(--blue-d)'"
+                <span class="badge-statut" [style.background]="estAbsent(r.statut) ? 'var(--red-l)' : 'var(--blue-l)'" [style.color]="estAbsent(r.statut) ? 'var(--red)' : 'var(--blue-d)'"
                       style="display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;margin-inline-start:6px">{{ libelleStatut(r.statut) }}</span><br>
                 <span style="color:var(--text2)">{{ r.nomPatient || nom(r.patientId) }}</span>
                 <span *ngIf="r.source === 'TELEPHONE'" style="margin-inline-start:6px;color:var(--text3);font-size:.8rem">📞</span>
-                <a *ngIf="r.telephonePatient || telephone(r.patientId) as tel" [href]="'tel:' + tel" style="color:var(--text3);margin-inline-start:8px;text-decoration:none" dir="ltr">{{ tel }}</a>
+                <a *ngIf="r.telephonePatient || telephone(r.patientId) as tel" [href]="lienTel(tel)" style="color:var(--text3);margin-inline-start:8px;text-decoration:none" dir="ltr">{{ tel }}</a>
               </div>
               <div *ngIf="estConfirme(r) && aConfirmer() === r.id" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
                 <span style="color:var(--text2);font-size:.9rem">{{ l.t('Annuler ce rendez-vous ?', 'إلغاء هذا الموعد؟') }}<ng-container *ngIf="r.source !== 'TELEPHONE'; else prevenirParTelephone"> {{ l.t('Le patient sera prévenu.', 'سيتم إعلام المريض.') }}</ng-container><ng-template #prevenirParTelephone> {{ l.t('Pensez à prévenir le patient par téléphone.', 'يرجى إبلاغ المريض هاتفيًا.') }}</ng-template></span>
@@ -90,6 +92,9 @@ import { Rattachement, SecretaireService } from './secretaire.service';
                 </button>
                 <button type="button" class="bouton-secondaire" (click)="absentAConfirmer.set(null)" [disabled]="enCours() !== null">{{ l.t('Non', 'لا') }}</button>
               </div>
+              <p *ngIf="peutHonorer(r) && aConfirmer() !== r.id && absentAConfirmer() !== r.id" class="note-cloture" style="margin:0 0 8px;font-size:13px;color:var(--text2)">
+                {{ l.t('Sans action de votre part, ce rendez-vous sera marqué honoré 24 h après son début.', 'إذا لم تتخذوا أي إجراء، سيُسجَّل هذا الموعد تلقائيًا كموعد تم الحضور إليه بعد 24 ساعة من موعد بدايته.') }}
+              </p>
               <div *ngIf="estConfirme(r) && aConfirmer() !== r.id && absentAConfirmer() !== r.id" style="display:flex;gap:8px;flex-wrap:wrap">
                 <button *ngIf="peutHonorer(r)" type="button" class="bouton" (click)="honorer(r)" [disabled]="enCours() !== null">
                   {{ estEnCours(r, 'honorer') ? l.t('Enregistrement…', 'جارٍ التسجيل…') : l.t('Marquer honoré', 'تسجيل الحضور') }}
@@ -126,6 +131,8 @@ export class EspaceSecretaireComponent implements OnInit {
   private annuaire = inject(AnnuaireService);
   private patients = inject(PatientsService);
   private locale = inject(LOCALE_ID);
+  /** Vrai si l'on arrive de l'acceptation d'une invitation (etat de navigation) : la page le confirme, comme l'appli. */
+  private invitationAcceptee = inject(Router).getCurrentNavigation()?.extras.state?.['invitationAcceptee'] === true;
 
   rattachements = signal<Rattachement[]>([]);
   /** Nom complet des medecins (annuaire), par identifiant ; a defaut, un identifiant abrege est affiche. */
@@ -176,13 +183,16 @@ export class EspaceSecretaireComponent implements OnInit {
         this.charge.set(false);
         // Un seul cabinet : il est choisi d'office.
         if (liste.length === 1) this.choisir(liste[0].medecinId);
+        if (this.invitationAcceptee) {
+          this.succes.set(this.l.t('Invitation acceptée : votre espace secrétaire est ouvert.', 'تم قبول الدعوة: تم فتح فضاء السكرتارية.'));
+        }
       },
       error: (e: HttpErrorResponse) => {
         this.charge.set(false);
         if (e.status === 401) {
           this.auth.seConnecter();
         } else if (e.status === 403) {
-          this.erreur.set(this.l.t('Cette page est réservée aux secrétaires.', 'هذه الصفحة مخصصة للسكرتارية.'));
+          this.erreur.set(this.l.t('Cette page est réservée aux secrétaires.', 'هذه الصفحة مخصّصة للسكرتارية.'));
         } else {
           this.erreur.set(e.error?.erreur ?? this.l.t('Impossible de charger vos cabinets.', 'تعذّر تحميل عياداتك.'));
         }
@@ -211,12 +221,15 @@ export class EspaceSecretaireComponent implements OnInit {
   }
 
   nomMedecin(medecinId: string): string {
-    return this.noms()[medecinId] ?? `${this.l.t('Médecin', 'الطبيب')} ${abregerIdentifiant(medecinId)}`;
+    return this.noms()[medecinId] ?? libelleMedecin(medecinId, this.l.ar());
   }
 
   nom(patientId: string): string {
     return nomPatient(this.repertoire(), patientId, this.l.ar());
   }
+
+  /** Lien `tel:` nettoye (sans espaces ni points), comme l'appli. */
+  lienTel = lienTelephone;
 
   telephone(patientId: string): string {
     return telephonePatient(this.repertoire(), patientId);
@@ -224,6 +237,7 @@ export class EspaceSecretaireComponent implements OnInit {
 
   /** CONFIRME ou RESERVE : actions proposees (voir agenda-utils). */
   estConfirme = estConfirme;
+  estAbsent = estAbsent;
 
   peutAnnulerCabinet(r: RendezVous): boolean {
     return peutAnnulerCabinet(r, Date.now());
@@ -277,7 +291,9 @@ export class EspaceSecretaireComponent implements OnInit {
 
   /** Annulation apres « Oui » : le creneau est remis a disposition et le patient prevenu. */
   annuler(rdv: RendezVous) {
-    this.agir(rdv, 'annuler', this.service.annuler(rdv.id), this.l.t(`Rendez-vous du ${this.formaterDate(rdv.debut)} annulé : ${rdv.source === 'TELEPHONE' ? 'le créneau est de nouveau proposé.' : 'le patient est prévenu.'}`, `تم إلغاء الموعد في ${this.formaterDate(rdv.debut)}: ${rdv.source === 'TELEPHONE' ? 'الموعد متاح من جديد.' : 'تم إعلام المريض.'}`));
+    const prevenu = rdv.source !== 'TELEPHONE';
+    const date = this.formaterDate(rdv.debut);
+    this.agir(rdv, 'annuler', this.service.annuler(rdv.id), this.l.t(`Rendez-vous du ${date} annulé : le créneau est de nouveau proposé${prevenu ? ' et le patient est prévenu' : ''}.`, `تم إلغاء الموعد في ${date}: الموعد متاح من جديد${prevenu ? ' وتم إعلام المريض' : ''}.`));
   }
 
   /** Patient absent, apres « Oui » (POST /api/secretaire/rendezvous/{id}/absent). */
@@ -294,9 +310,13 @@ export class EspaceSecretaireComponent implements OnInit {
   deplacerFn = (rdv: RendezVous, creneauId: string) => this.service.deplacer(rdv.id, creneauId);
 
   apresDeplacement(creneau: Creneau) {
+    // Le patient n'est prévenu que pour un rendez-vous pris sur la plateforme, pas par téléphone (comme le médecin et l'appli).
+    const rdv = this.rendezVous().find((r) => r.id === this.aDeplacer());
+    const prevenu = rdv?.source !== 'TELEPHONE';
     this.aDeplacer.set(null);
     this.erreurAgenda.set('');
-    this.succes.set(this.l.t(`Rendez-vous déplacé au ${this.formaterDate(creneau.debut)}.`, `تم نقل الموعد إلى ${this.formaterDate(creneau.debut)}.`));
+    const date = this.formaterDate(creneau.debut);
+    this.succes.set(this.l.t(`Rendez-vous déplacé au ${date}${prevenu ? ' : le patient est prévenu.' : '.'}`, `تم نقل الموعد إلى ${date}${prevenu ? ': تم إعلام المريض.' : '.'}`));
     this.chargerAgenda();
   }
 

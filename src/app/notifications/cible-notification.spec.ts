@@ -18,6 +18,12 @@ describe('cibleDuLien', () => {
     expect(cibleDuLien('/medecin/agenda')).toBe('/medecin/agenda');
     expect(cibleDuLien('/medecin/avis')).toBe('/medecin/avis');
     expect(cibleDuLien('/medecin/secretaires')).toBe('/medecin/secretaires');
+    expect(cibleDuLien('/medecin/candidature')).toBe('/medecin/candidature');
+    expect(cibleDuLien('/admin/candidatures')).toBe('/admin/candidatures');
+    expect(cibleDuLien('/admin/demandes')).toBe('/admin/demandes');
+    expect(cibleDuLien('/admin/avis')).toBe('/admin/avis');
+    expect(cibleDuLien('/admin')).toBeNull();
+    expect(cibleDuLien('/admin/inconnu')).toBeNull();
     expect(cibleDuLien('/secretaire')).toBe('/secretaire');
     expect(cibleDuLien('/invitations')).toBe('/invitations');
     expect(cibleDuLien('/medecin')).toBeNull();
@@ -31,6 +37,13 @@ describe('cibleDuLien', () => {
 
   it('« /ordonnances » ouvre la liste « Mes ordonnances » (pas de page introuvable)', () => {
     expect(cibleDuLien('/ordonnances')).toBe('/mes-ordonnances');
+  });
+
+  it('un identifiant mal encodé n\'est pas suivi (comme l\'appli), un identifiant encodé l\'est', () => {
+    expect(cibleDuLien('/medecins/%E0%A4%A')).toBeNull();
+    expect(cibleDuLien('/ordonnances/%')).toBeNull();
+    expect(cibleDuLien('/messagerie/%E0%A4%A')).toBeNull();
+    expect(cibleDuLien('/medecins/a%20b')).toBe('/medecins/a%20b');
   });
 
   it('un lien sans page correspondante n\'est pas suivi', () => {
