@@ -24,7 +24,7 @@ import { estAbsent, estAnnule, estConfirme, estHonore, libelleStatutRendezVous, 
           <p>{{ l.t('Retrouvez vos consultations à venir et votre historique.', 'اطّلع على استشاراتك القادمة وسجلّ مواعيدك.') }}</p>
         </div>
         <app-selecteur-langue />
-        <a routerLink="/" class="mr-btn mr-btn--pri"><i class="fa fa-magnifying-glass fa-xs"></i> {{ l.t('Prendre un rendez-vous', 'احجز موعدًا') }}</a>
+        <a [routerLink]="l.ar() ? '/ar' : '/'" class="mr-btn mr-btn--pri"><i class="fa fa-magnifying-glass fa-xs"></i> {{ l.t('Prendre un rendez-vous', 'احجز موعدًا') }}</a>
       </header>
 
       <ng-container *ngIf="connecte()">
@@ -37,7 +37,7 @@ import { estAbsent, estAnnule, estConfirme, estHonore, libelleStatutRendezVous, 
           <div class="mr-vide-ic"><i class="fa fa-calendar-plus"></i></div>
           <h2>{{ l.t('Aucun rendez-vous pour le moment', 'لا توجد مواعيد حاليًا') }}</h2>
           <p>{{ l.t('Trouvez un praticien près de chez vous et réservez en quelques secondes.', 'اعثر على ممارس قريب منك واحجز في ثوانٍ.') }}</p>
-          <a routerLink="/" class="mr-btn mr-btn--pri">{{ l.t('Trouver un praticien', 'ابحث عن ممارس') }}</a>
+          <a [routerLink]="l.ar() ? '/ar' : '/'" class="mr-btn mr-btn--pri">{{ l.t('Trouver un praticien', 'ابحث عن ممارس') }}</a>
         </div>
 
         <ng-container *ngIf="rendezVous().length">
@@ -45,7 +45,7 @@ import { estAbsent, estAnnule, estConfirme, estHonore, libelleStatutRendezVous, 
           <section class="mr-sec">
             <h2 class="mr-sec-titre">{{ l.t('À venir', 'القادمة') }} <span class="mr-compte">{{ aVenir().length }}</span></h2>
             <p *ngIf="aVenir().length === 0" class="mr-sec-vide">
-              {{ l.t('Aucun rendez-vous à venir.', 'لا توجد مواعيد قادمة.') }} <a routerLink="/">{{ l.t('Trouver un praticien', 'ابحث عن ممارس') }}</a>
+              {{ l.t('Aucun rendez-vous à venir.', 'لا توجد مواعيد قادمة.') }} <a [routerLink]="l.ar() ? '/ar' : '/'">{{ l.t('Trouver un praticien', 'ابحث عن ممارس') }}</a>
             </p>
             <ul class="mr-liste">
               <li *ngFor="let r of aVenir()" class="mr-carte">

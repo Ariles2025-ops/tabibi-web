@@ -21,7 +21,7 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
     template: `
     <main class="fm" [attr.dir]="l.ar() ? 'rtl' : null" [attr.lang]="l.ar() ? 'ar' : null">
       <div class="fm-haut">
-        <a routerLink="/" class="fm-back"><i class="fa fa-xs" [class.fa-arrow-left]="!l.ar()" [class.fa-arrow-right]="l.ar()"></i> {{ l.t('Retour à la recherche', 'العودة إلى البحث') }}</a>
+        <a [routerLink]="l.ar() ? '/ar' : '/'" class="fm-back"><i class="fa fa-xs" [class.fa-arrow-left]="!l.ar()" [class.fa-arrow-right]="l.ar()"></i> {{ l.t('Retour à la recherche', 'العودة إلى البحث') }}</a>
         <app-selecteur-langue />
       </div>
 
