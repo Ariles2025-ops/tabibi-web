@@ -1,4 +1,4 @@
-import { aDesInfos, libelleLangue, lienTelephone } from './fiche-infos';
+import { aDesInfos, libelleLangue, lienTelephone, lieuCourt, lieuDetail } from './fiche-infos';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -34,7 +34,7 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
           <div class="fm-id">
             <h1>{{ m.nomComplet }}</h1>
             <span class="fm-spe"><i class="fa fa-stethoscope fa-xs"></i> {{ specialite(m) }}</span>
-            <span class="fm-lieu"><i class="fa fa-location-dot fa-xs"></i> {{ m.ville || wilaya(m) }} ({{ wilaya(m) }})</span>
+            <span class="fm-lieu"><i class="fa fa-location-dot fa-xs"></i> {{ lieuCourt(m.ville, wilaya(m)) }}</span>
             <div class="fm-badges">
               <span class="fm-badge" *ngIf="creneaux().length"><i class="fa fa-calendar-check fa-xs"></i> {{ l.t('Rendez-vous en ligne', 'حجز المواعيد عبر الإنترنت') }}</span>
               <span class="fm-badge fm-badge--neutre"><i class="fa fa-wallet fa-xs"></i> {{ l.t('Paiement au cabinet', 'الدفع في العيادة') }}</span>
@@ -139,7 +139,7 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
           <div class="fm-infos">
             <section class="fm-card">
               <h2><i class="fa fa-location-dot"></i> {{ l.t('Lieu de consultation', 'مكان الاستشارة') }}</h2>
-              <p class="fm-lieu-txt">{{ m.ville || wilaya(m) }}, {{ l.t('wilaya de', 'ولاية') }} {{ wilaya(m) }}</p>
+              <p class="fm-lieu-txt">{{ lieuDetail(m.ville, wilaya(m), l.t('wilaya de', 'ولاية')) }}</p>
             </section>
 
             <section class="fm-card fm-cabinet" *ngIf="aInfos(m)">
@@ -279,6 +279,8 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
 export class FicheMedecinComponent implements OnInit {
   l = inject(LangueService);
   aInfos = aDesInfos;
+  lieuCourt = lieuCourt;
+  lieuDetail = lieuDetail;
 
   /** Wilaya dans la langue d'affichage (repli sur le francais si l'API ne fournit pas l'arabe). */
   wilaya(m: Medecin): string {
