@@ -155,6 +155,27 @@ describe('CandidatureMedecinComponent', () => {
     expect(formulaire()).toBeNull();
   });
 
+  it('affiche « Ville (Wilaya) » quand la ville diffère de la wilaya', async () => {
+    service.maCandidature.and.returnValue(of({ ...EN_ATTENTE, ville: 'Hydra' }));
+    await afficher();
+    expect(texte()).toContain('Hydra (Alger)');
+  });
+
+  it('affiche la wilaya seule quand la ville est identique (jamais « Alger (Alger) »)', async () => {
+    service.maCandidature.and.returnValue(of({ ...EN_ATTENTE, ville: 'Alger' }));
+    await afficher();
+    expect(texte()).not.toContain('Alger (Alger)');
+    expect(texte()).toContain('Cardiologue · Alger · N° d');
+  });
+
+  it('affiche la wilaya seule quand la ville est vide (ni « Ville non précisée » ni parenthèses vides)', async () => {
+    service.maCandidature.and.returnValue(of({ ...EN_ATTENTE, ville: '  ' }));
+    await afficher();
+    expect(texte()).not.toContain('Ville non précisée');
+    expect(texte()).not.toContain('()');
+    expect(texte()).toContain('Cardiologue · Alger · N° d');
+  });
+
   it('lit le statut sans tenir compte de la casse, comme l\'appli', async () => {
     service.maCandidature.and.returnValue(of({ ...EN_ATTENTE, statut: ' en_attente ' }));
     await afficher();
