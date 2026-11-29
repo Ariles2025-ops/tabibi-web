@@ -8,7 +8,8 @@ import { RoleService } from '../auth/role.service';
 import { LangueService } from '../partage/langue.service';
 import { SelecteurLangueComponent } from '../partage/selecteur-langue.component';
 import { PatientsService, RepertoirePatients } from '../medecin/patients.service';
-import { Conversation, MessagerieService, abregerIdentifiant } from './messagerie.service';
+import { instantLisible } from '../partage/dates-lisibles';
+import { Conversation, MessagerieService, abregerIdentifiant, trierParActivite } from './messagerie.service';
 
 /**
  * Mes conversations (GET /api/conversations), la plus recente activite d'abord. L'interlocuteur est le
@@ -37,10 +38,13 @@ import { Conversation, MessagerieService, abregerIdentifiant } from './messageri
                style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px;color:inherit;text-decoration:none">
               <span>
                 <strong>{{ interlocuteur(c) }}</strong><br>
-                <span style="color:var(--text3)" *ngIf="!c.dernierMessageLe">{{ l.t('Aucun message', 'لا توجد رسائل') }}</span>
-                <span style="color:var(--text3)" *ngIf="c.dernierMessageLe && !l.ar()">Dernier message le {{ c.dernierMessageLe | date:'EEEE d MMMM à HH:mm' }}</span>
-                <span style="color:var(--text3)" *ngIf="c.dernierMessageLe && l.ar()">آخر رسالة في <span dir="ltr">{{ c.dernierMessageLe | date:'dd/MM/yyyy HH:mm' }}</span></span>
+                <span style="color:var(--text3)" *ngIf="!dateLisible(c.dernierMessageLe) && !dateLisible(c.creeLe)">{{ l.t('Aucun message', 'لا توجد رسائل') }}</span>
+                <span style="color:var(--text3)" *ngIf="!dateLisible(c.dernierMessageLe) && dateLisible(c.creeLe) && !l.ar()">Ouverte le {{ c.creeLe | date:'EEEE d MMMM à HH:mm' }}</span>
+                <span style="color:var(--text3)" *ngIf="!dateLisible(c.dernierMessageLe) && dateLisible(c.creeLe) && l.ar()">فُتحت في <span dir="ltr">{{ c.creeLe | date:'dd/MM/yyyy HH:mm' }}</span></span>
+                <span style="color:var(--text3)" *ngIf="dateLisible(c.dernierMessageLe) && !l.ar()">Dernier message le {{ c.dernierMessageLe | date:'EEEE d MMMM à HH:mm' }}</span>
+                <span style="color:var(--text3)" *ngIf="dateLisible(c.dernierMessageLe) && l.ar()">آخر رسالة في <span dir="ltr">{{ c.dernierMessageLe | date:'dd/MM/yyyy HH:mm' }}</span></span>
               </span>
+              <span *ngIf="c.fermee" data-testid="liste-fermee" style="color:var(--text3)">{{ l.t('Fermée', 'مغلقة') }}</span>
               <span *ngIf="c.nonLus > 0" style="color:var(--vert);font-weight:600">{{ libelleNonLus(c.nonLus) }}</span>
             </a>
           </li>
@@ -49,7 +53,7 @@ import { Conversation, MessagerieService, abregerIdentifiant } from './messageri
           {{ l.t('Aucune conversation pour le moment.', 'لا توجد محادثات حاليًا.') }}
           <ng-container *ngIf="!estMedecin()">
             {{ l.t('Vous pouvez écrire à un médecin depuis sa fiche, une fois un rendez-vous pris.', 'يمكنك مراسلة طبيب من صفحته بعد حجز موعد.') }}
-            <a routerLink="/" style="color:var(--vert)">{{ l.t('Trouver un praticien', 'ابحث عن طبيب') }}</a>
+            <a [routerLink]="l.ar() ? '/ar' : '/'" style="color:var(--vert)">{{ l.t('Trouver un praticien', 'ابحث عن ممارس') }}</a>
           </ng-container>
         </p>
       </ng-container>
@@ -96,7 +100,7 @@ export class MesConversationsComponent implements OnInit {
     this.service.mesConversations().subscribe({
       next: (liste) => {
         // La plus recente activite d'abord.
-        this.conversations.set([...liste].sort((a, b) => Date.parse(b.dernierMessageLe) - Date.parse(a.dernierMessageLe)));
+        this.conversations.set(trierParActivite(liste));
         this.chargerNoms(liste);
         this.charge.set(false);
       },
@@ -112,6 +116,9 @@ export class MesConversationsComponent implements OnInit {
       },
     });
   }
+
+  /** Vrai si la date est lisible ; sinon on retombe sur la suivante, puis « Aucun message » (comme l'appli, qui lit une date illisible comme absente). */
+  dateLisible = (iso: string | null | undefined) => instantLisible(iso) !== null;
 
   /** Pastille des non lus, comme l'appli : « 1 non lu », « 3 non lus ». */
   libelleNonLus(n: number): string {
