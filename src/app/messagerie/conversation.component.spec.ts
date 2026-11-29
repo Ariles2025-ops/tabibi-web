@@ -157,6 +157,15 @@ describe('ConversationComponent', () => {
     fixture.destroy();
   }));
 
+  it('écrit « date inconnue » pour une date d envoi illisible, sans erreur du filtre date', fakeAsync(() => {
+    service.messages.and.returnValue(of([{ ...DU_MEDECIN, envoyeLe: 'pas-une-date' }]));
+    afficher();
+
+    expect(bulles()[0].textContent).toContain('date inconnue');
+
+    fixture.destroy();
+  }));
+
   it('invite à écrire le premier message quand le fil est vide (comme l appli mobile)', fakeAsync(() => {
     service.messages.and.returnValue(of([]));
     afficher();

@@ -1,4 +1,4 @@
-import { aDesInfos, libelleLangue, lienTelephone, telephoneAlgerienValide } from './fiche-infos';
+import { aDesInfos, lieuCourt, lieuDetail, libelleLangue, lienTelephone, telephoneAlgerienValide } from './fiche-infos';
 
 describe('fiche-infos', () => {
   it('accepte les formats de telephone algeriens', () => {
@@ -35,5 +35,20 @@ describe('lienTelephone', () => {
   it('ne produit jamais « null » ou « undefined »', () => {
     expect(lienTelephone(null)).toBe('tel:');
     expect(lienTelephone(undefined)).toBe('tel:');
+  });
+});
+
+describe('lieu du médecin', () => {
+  it('affiche Ville (Wilaya) quand la ville est renseignée', () => {
+    expect(lieuCourt('Bab Ezzouar', 'Alger')).toBe('Bab Ezzouar (Alger)');
+    expect(lieuDetail('Bab Ezzouar', 'Alger', 'wilaya de')).toBe('Bab Ezzouar, wilaya de Alger');
+  });
+  it('ne répète pas la wilaya quand la ville est vide ou identique', () => {
+    expect(lieuCourt('', 'Alger')).toBe('Alger');
+    expect(lieuCourt('  ', 'Alger')).toBe('Alger');
+    expect(lieuCourt(null, 'الجزائر')).toBe('الجزائر');
+    expect(lieuCourt('Alger', 'Alger')).toBe('Alger');
+    expect(lieuDetail(undefined, 'Alger', 'wilaya de')).toBe('wilaya de Alger');
+    expect(lieuDetail('Alger', 'Alger', 'wilaya de')).toBe('wilaya de Alger');
   });
 });

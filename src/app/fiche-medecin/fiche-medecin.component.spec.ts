@@ -119,7 +119,8 @@ describe('FicheMedecinComponent (messagerie, avis et liste d attente)', () => {
 
     expect(texte()).toContain('Dr Amina Belkacem');
     expect(texte()).toContain('Généraliste');
-    expect(texte()).toContain('Alger (Alger)');
+    expect(texte()).not.toContain('Alger (Alger)');
+    expect(texte()).toContain('Généraliste Alger');
     expect(boutonEcrire()).toBeDefined();
 
     boutonEcrire()!.click();

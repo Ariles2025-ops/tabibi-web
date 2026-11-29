@@ -1,4 +1,4 @@
-import { aDesInfos, libelleLangue, lienTelephone } from './fiche-infos';
+import { aDesInfos, libelleLangue, lienTelephone, lieuCourt, lieuDetail } from './fiche-infos';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -21,7 +21,7 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
     template: `
     <main class="fm" [attr.dir]="l.ar() ? 'rtl' : null" [attr.lang]="l.ar() ? 'ar' : null">
       <div class="fm-haut">
-        <a routerLink="/" class="fm-back"><i class="fa fa-xs" [class.fa-arrow-left]="!l.ar()" [class.fa-arrow-right]="l.ar()"></i> {{ l.t('Retour à la recherche', 'العودة إلى البحث') }}</a>
+        <a [routerLink]="l.ar() ? '/ar' : '/'" class="fm-back"><i class="fa fa-xs" [class.fa-arrow-left]="!l.ar()" [class.fa-arrow-right]="l.ar()"></i> {{ l.t('Retour à la recherche', 'العودة إلى البحث') }}</a>
         <app-selecteur-langue />
       </div>
 
@@ -34,7 +34,7 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
           <div class="fm-id">
             <h1>{{ m.nomComplet }}</h1>
             <span class="fm-spe"><i class="fa fa-stethoscope fa-xs"></i> {{ specialite(m) }}</span>
-            <span class="fm-lieu"><i class="fa fa-location-dot fa-xs"></i> {{ m.ville || wilaya(m) }} ({{ wilaya(m) }})</span>
+            <span class="fm-lieu"><i class="fa fa-location-dot fa-xs"></i> {{ lieuCourt(m.ville, wilaya(m)) }}</span>
             <div class="fm-badges">
               <span class="fm-badge" *ngIf="creneaux().length"><i class="fa fa-calendar-check fa-xs"></i> {{ l.t('Rendez-vous en ligne', 'حجز المواعيد عبر الإنترنت') }}</span>
               <span class="fm-badge fm-badge--neutre"><i class="fa fa-wallet fa-xs"></i> {{ l.t('Paiement au cabinet', 'الدفع في العيادة') }}</span>
@@ -115,7 +115,7 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
             <div *ngIf="reclamable()" class="fm-attente fm-absent">
               <p><strong>{{ l.t("Ce praticien n'est pas encore sur Ndawik", 'هذا الممارس ليس بعد على نداويك') }}</strong>
                 {{ l.t("Sa fiche provient de sources publiques : il ne reçoit pas encore de messages ni de demandes de rendez-vous en ligne.", 'ملفّه مأخوذ من مصادر عامة: لا يستقبل بعدُ رسائل ولا طلبات مواعيد عبر الإنترنت.') }}</p>
-              <a routerLink="/praticien" class="fm-link">{{ l.t("C'est votre fiche ?", 'هل هذا ملفّك؟') }} <i class="fa fa-xs" [class.fa-arrow-right]="!l.ar()" [class.fa-arrow-left]="l.ar()"></i></a>
+              <a [routerLink]="l.ar() ? '/ar/praticien' : '/praticien'" class="fm-link">{{ l.t("C'est votre fiche ?", 'هل هذا ملفّك؟') }} <i class="fa fa-xs" [class.fa-arrow-right]="!l.ar()" [class.fa-arrow-left]="l.ar()"></i></a>
             </div>
 
             <!-- Liste d'attente -->
@@ -139,7 +139,7 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
           <div class="fm-infos">
             <section class="fm-card">
               <h2><i class="fa fa-location-dot"></i> {{ l.t('Lieu de consultation', 'مكان الاستشارة') }}</h2>
-              <p class="fm-lieu-txt">{{ m.ville || wilaya(m) }}, {{ l.t('wilaya de', 'ولاية') }} {{ wilaya(m) }}</p>
+              <p class="fm-lieu-txt">{{ lieuDetail(m.ville, wilaya(m), l.t('wilaya de', 'ولاية')) }}</p>
             </section>
 
             <section class="fm-card fm-cabinet" *ngIf="aInfos(m)">
@@ -279,6 +279,8 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
 export class FicheMedecinComponent implements OnInit {
   l = inject(LangueService);
   aInfos = aDesInfos;
+  lieuCourt = lieuCourt;
+  lieuDetail = lieuDetail;
 
   /** Wilaya dans la langue d'affichage (repli sur le francais si l'API ne fournit pas l'arabe). */
   wilaya(m: Medecin): string {

@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { lieuCourt } from '../fiche-medecin/fiche-infos';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -45,7 +46,7 @@ function formulaireVide(): DemandeCandidature {
         <strong>{{ c.nomComplet }}</strong>
         <span style="color:var(--text3)"> · {{ libelleStatut(c.statut) }}</span><br>
         <span style="color:var(--text3)">
-          {{ nomSpecialite(c) }} · {{ c.ville || l.t('Ville non précisée', 'المدينة غير محددة') }} ({{ nomWilaya(c) }})
+          {{ nomSpecialite(c) }} · {{ lieu(c) }}
           · {{ l.t("N° d'ordre", 'رقم التسجيل') }} {{ c.numeroOrdre }}<ng-container *ngIf="c.telephone"> · {{ c.telephone }}</ng-container>
         </span><br>
         <span style="color:var(--text3);font-size:.9rem">
@@ -256,6 +257,11 @@ export class CandidatureMedecinComponent implements OnInit {
   nomSpecialite(c: Candidature): string {
     const sp = SPECIALITES_SEO.find((s) => s.slug === c.specialiteSlug);
     return this.l.ar() && sp ? sp.nomAr : c.specialiteFr || c.specialiteSlug;
+  }
+
+  /** « Ville (Wilaya) », ou la wilaya seule si la ville est vide ou identique (jamais « Alger (Alger) »), comme la fiche médecin. */
+  lieu(c: Candidature): string {
+    return lieuCourt(c.ville, this.nomWilaya(c));
   }
 
   nomWilaya(c: Candidature): string {
