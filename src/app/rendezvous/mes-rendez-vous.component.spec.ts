@@ -196,6 +196,14 @@ describe('MesRendezVousComponent (arabe)', () => {
     fixture.detectChanges();
   }
 
+  it('les liens de recherche mènent à l\'accueil arabe /ar, pas à la page française', async () => {
+    await afficher();
+    const liens = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.mr-btn--pri')) as HTMLAnchorElement[];
+
+    expect(liens.length).toBeGreaterThan(0);
+    for (const a of liens) expect(a.getAttribute('href')).toBe('/ar');
+  });
+
   it('affiche titres, boutons et statuts en arabe, de droite a gauche, sans francais', async () => {
     await afficher();
     const texte = (fixture.nativeElement as HTMLElement).textContent ?? '';

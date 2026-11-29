@@ -3,12 +3,13 @@ import { LOCALE_ID } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import localeFr from '@angular/common/locales/fr';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AnnuaireService, Medecin } from '../annuaire/annuaire.service';
 import { AuthService } from '../auth/auth.service';
 import { PatientsService } from '../medecin/patients.service';
 import { RendezVous } from '../rendezvous/rendezvous.service';
+import { LangueService } from '../partage/langue.service';
 import { EspaceSecretaireComponent } from './espace-secretaire.component';
 import { Rattachement, SecretaireService } from './secretaire.service';
 import { instantAlger, valeurDateHeureLocale } from '../medecin/agenda-utils';
@@ -82,6 +83,30 @@ describe('EspaceSecretaireComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
   }
+
+  it("arrivee depuis l'acceptation d'une invitation : confirme « Invitation acceptée » (FR), comme l'appli", async () => {
+    spyOn(TestBed.inject(Router), 'getCurrentNavigation').and.returnValue({ extras: { state: { invitationAcceptee: true } } } as never);
+    fixture = TestBed.createComponent(EspaceSecretaireComponent);
+    await afficher();
+    expect(texte()).toContain('Invitation acceptée : votre espace secrétaire est ouvert.');
+  });
+
+  it("arrivee depuis l'acceptation d'une invitation : confirme en arabe", async () => {
+    TestBed.inject(LangueService).ar.set(true);
+    try {
+      spyOn(TestBed.inject(Router), 'getCurrentNavigation').and.returnValue({ extras: { state: { invitationAcceptee: true } } } as never);
+      fixture = TestBed.createComponent(EspaceSecretaireComponent);
+      await afficher();
+      expect(texte()).toContain('تم قبول الدعوة: تم فتح فضاء السكرتارية.');
+    } finally {
+      TestBed.inject(LangueService).ar.set(false);
+    }
+  });
+
+  it("navigation ordinaire : aucune confirmation d'invitation", async () => {
+    await afficher();
+    expect(texte()).not.toContain('Invitation acceptée');
+  });
 
   function texte(): string {
     return fixture.nativeElement.textContent;
@@ -168,6 +193,24 @@ describe('EspaceSecretaireComponent', () => {
     expect(service.agenda).toHaveBeenCalledTimes(2);
   });
 
+  it("fiche d'un médecin indisponible : « Médecin » et l'identifiant abrégé, en arabe « طبيب » comme l'appli", async () => {
+    const cabinet = { ...CABINET_2, medecinId: 'abcdef12-0000-0000-0000-000000000009' };
+    service.mesMedecins.and.returnValue(of([CABINET_1, cabinet]));
+    annuaire.medecin.and.callFake((id: string) => (id === cabinet.medecinId ? throwError(() => new Error('x')) : of(MEDECINS[id])));
+    await afficher();
+    expect(Array.from(selecteur()!.options).map((o) => o.textContent?.trim())).toContain('Médecin abcdef12');
+
+    TestBed.inject(LangueService).ar.set(true);
+    try {
+      await afficher();
+      const options = Array.from(selecteur()!.options).map((o) => o.textContent?.trim());
+      expect(options).toContain('طبيب abcdef12');
+      expect(options.some((o) => o?.includes('الطبيب'))).toBeFalse();
+    } finally {
+      TestBed.inject(LangueService).ar.set(false);
+    }
+  });
+
   it('propose le choix du medecin quand il y a plusieurs cabinets, puis charge son agenda', async () => {
     service.mesMedecins.and.returnValue(of([CABINET_2, CABINET_1]));
     await afficher();
@@ -224,7 +267,7 @@ describe('EspaceSecretaireComponent', () => {
     await afficher();
 
     expect(service.annuler).toHaveBeenCalledWith('r3');
-    expect(texte()).toContain('annulé : le patient est prévenu.');
+    expect(texte()).toContain('annulé : le créneau est de nouveau proposé et le patient est prévenu.');
     expect(service.agenda).toHaveBeenCalledTimes(2);
   });
 
@@ -244,6 +287,29 @@ describe('EspaceSecretaireComponent', () => {
     expect(service.annuler).toHaveBeenCalledWith('r3');
     expect(texte()).toContain('annulé : le créneau est de nouveau proposé.');
     expect(texte()).not.toContain('le patient est prévenu.');
+  });
+
+  describe('message apres deplacement', () => {
+    const CRENEAU = { id: 'c9', medecinId: 'm2', debut: '2027-01-05T10:00:00Z', dureeMinutes: 30, disponible: false };
+
+    async function deplacer(rdv: RendezVous): Promise<string> {
+      service.agenda.and.returnValue(of([rdv]));
+      await afficher();
+      const c = fixture.componentInstance;
+      c.aDeplacer.set(rdv.id);
+      c.apresDeplacement(CRENEAU);
+      return c.succes();
+    }
+
+    it('rendez-vous pris sur la plateforme : le patient est prévenu, comme chez le médecin', async () => {
+      expect(await deplacer(FUTUR)).toContain('le patient est prévenu.');
+    });
+
+    it('rendez-vous pris par téléphone : ne dit pas que le patient est prévenu', async () => {
+      const message = await deplacer({ ...FUTUR, source: 'TELEPHONE', nomPatient: 'Karim Ziani' });
+      expect(message).toContain('Rendez-vous déplacé au');
+      expect(message).not.toContain('prévenu');
+    });
   });
 
   it('affiche le motif { erreur } d un 409 (plus confirme) et recharge l agenda', async () => {
@@ -353,5 +419,64 @@ describe('EspaceSecretaireComponent', () => {
     await afficher();
     expect(fixture.nativeElement.querySelector('app-rdv-telephone form')).not.toBeNull();
     expect(texte()).toContain('Nom du patient');
+  });
+  describe('en arabe', () => {
+    beforeEach(() => TestBed.inject(LangueService).ar.set(true));
+    afterEach(() => TestBed.inject(LangueService).ar.set(false));
+
+    it("reste en arabe (plus de retour force au francais), de droite a gauche, avec le selecteur de langue", async () => {
+      await afficher();
+      const main: HTMLElement = fixture.nativeElement.querySelector('main');
+      expect(TestBed.inject(LangueService).ar()).toBeTrue();
+      expect(main.getAttribute('dir')).toBe('rtl');
+      expect(main.getAttribute('lang')).toBe('ar');
+      expect(fixture.nativeElement.querySelector('app-selecteur-langue')).not.toBeNull();
+      expect(texte()).toContain('فضاء السكرتارية');
+      expect(texte()).not.toContain('Espace secrétaire');
+    });
+
+    it("affiche l'agenda, les statuts et les actions en arabe, sans francais", async () => {
+      await afficher();
+      expect(texte()).toContain('القادمة');
+      expect(texte()).toContain('السابقة');
+      expect(texte()).toContain('تسجيل الحضور');
+      expect(texte()).toContain('المريض غائب');
+      expect(texte()).toContain('مؤكد');
+      for (const fr of ['Marquer honoré', 'Patient absent', 'À venir', 'Passés', 'Créneaux', 'Chargement']) {
+        expect(texte()).not.toContain(fr);
+      }
+    });
+
+    it("annonce l'annulation et les erreurs en arabe", async () => {
+      service.annuler.and.returnValue(of(FUTUR));
+      service.agenda.and.returnValue(of([FUTUR]));
+      await afficher();
+      bouton('إلغاء')!.click();
+      await afficher();
+      expect(texte()).toContain('إلغاء هذا الموعد؟');
+      expect(texte()).toContain('سيتم إعلام المريض.');
+      bouton('نعم')!.click();
+      await afficher();
+      expect(texte()).toContain('تم إلغاء الموعد في');
+      expect(texte()).toContain('تم إعلام المريض.');
+    });
+
+    it("ouvre le panneau « Deplacer » en arabe (pas de francais)", async () => {
+      service.agenda.and.returnValue(of([FUTUR]));
+      await afficher();
+      bouton('نقل')!.click();
+      await afficher();
+      const panneau: HTMLElement = fixture.nativeElement.querySelector('app-deplacer-rendez-vous');
+      expect(panneau).not.toBeNull();
+      expect(panneau.textContent).toContain('اختر موعدًا جديدًا');
+      expect(panneau.textContent).not.toContain('Choisissez');
+      expect(panneau.querySelector('[role="group"]')!.getAttribute('aria-label')).toBe('نقل الموعد');
+    });
+
+    it("refuse en arabe un compte qui n'est pas secretaire (403)", async () => {
+      service.mesMedecins.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+      await afficher();
+      expect(texte()).toContain('هذه الصفحة مخصّصة للسكرتارية.');
+    });
   });
 });

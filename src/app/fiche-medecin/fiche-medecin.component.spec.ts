@@ -33,6 +33,7 @@ const CONVERSATION: Conversation = {
   creeLe: '2026-09-18T10:00:00Z',
   dernierMessageLe: '2026-09-18T10:00:00Z',
   nonLus: 0,
+  fermee: false,
 };
 
 const INSCRIPTION: InscriptionAttente = { id: 'i1', patientId: 'p1', medecinId: 'm1', inscritLe: '2026-09-18T10:00:00Z' };
@@ -118,7 +119,8 @@ describe('FicheMedecinComponent (messagerie, avis et liste d attente)', () => {
 
     expect(texte()).toContain('Dr Amina Belkacem');
     expect(texte()).toContain('Généraliste');
-    expect(texte()).toContain('Alger (Alger)');
+    expect(texte()).not.toContain('Alger (Alger)');
+    expect(texte()).toContain('Généraliste Alger');
     expect(boutonEcrire()).toBeDefined();
 
     boutonEcrire()!.click();
@@ -127,6 +129,21 @@ describe('FicheMedecinComponent (messagerie, avis et liste d attente)', () => {
     expect(messagerie.ouvrir).toHaveBeenCalledWith('m1');
     expect(naviguer).toHaveBeenCalledWith(['/messagerie', 'c1']);
     expect(auth.seConnecter).not.toHaveBeenCalled();
+  });
+
+  it('propose « Appeler » avec un lien tel: nettoyé quand le cabinet a un numéro, comme dans l\'appli', async () => {
+    annuaireSpy.medecin.and.returnValue(of({ ...MEDECIN, telephoneCabinet: '023 45.67-89' }));
+    await afficher();
+
+    const liens: HTMLAnchorElement[] = Array.from(fixture.nativeElement.querySelectorAll('a'));
+    const appeler = liens.find((a) => a.textContent?.includes('Appeler'));
+    expect(appeler?.getAttribute('href')).toBe('tel:023456789');
+    expect(liens.filter((a) => a.getAttribute('href') === 'tel:023456789').length).toBe(2);
+  });
+
+  it('n\'affiche pas « Appeler » sans numéro de cabinet', async () => {
+    await afficher();
+    expect(texte()).not.toContain('Appeler');
   });
 
   it('explique qu un rendez-vous avec le medecin est necessaire sur un 403', async () => {
@@ -331,7 +348,7 @@ describe('FicheMedecinComponent (arabe)', () => {
 
     expect(fixture.nativeElement.querySelector('main').getAttribute('dir')).toBe('rtl');
     for (const mot of ['العودة إلى البحث', 'مراسلة الطبيب', 'احجز موعدًا', 'أقرب موعد متاح', 'مكان الاستشارة', 'العيادة', 'معلومات عملية',
-      'التسجيل في قائمة الانتظار', 'آراء المرضى', 'ولاية الجزائر', 'الفرنسية، العربية', 'العنوان', 'أوقات العمل', '4,5 / 5 (2 رأي)']) {
+      'التسجيل في قائمة الانتظار', 'آراء المرضى', 'ولاية الجزائر', 'الفرنسية، العربية', 'العنوان', 'أوقات العمل', 'اللغات المتحدَّث بها', '4,5 / 5 (2 رأي)']) {
       expect(texte()).withContext(mot).toContain(mot);
     }
     for (const mot of ['Retour', 'Prendre rendez-vous', "Liste d'attente", 'Écrire', 'Avis des patients', 'Prochaine', ' avis)', 'null', 'undefined']) {
@@ -368,5 +385,24 @@ describe('FicheMedecinComponent (arabe)', () => {
     await fixture.componentInstance.ecrire();
     await afficher();
     expect(texte()).toContain('يجب أن يكون لديك موعد مع هذا الطبيب لمراسلته.');
+  });
+
+  it('traduit en arabe les 409 de reservation et n affiche jamais le francais de l API', async () => {
+    const reserver = TestBed.inject(RendezVousService).reserver as jasmine.Spy;
+    await afficher();
+    const creneau = fixture.componentInstance.creneaux()[0];
+    const cas: [string, string][] = [
+      ['Vous avez déjà un rendez-vous à venir avec ce médecin : annulez-le pour en choisir un autre.', 'لديك بالفعل موعد قادم'],
+      ['Ce créneau chevauche un autre de vos rendez-vous.', 'يتداخل مع موعد آخر'],
+      ['Ce créneau est déjà passé.', 'قد مضى'],
+      ['Message inconnu en français.', 'هذا الموعد حُجز للتوّ.'],
+    ];
+    for (const [fr, ar] of cas) {
+      reserver.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { erreur: fr } })));
+      await fixture.componentInstance.reserver(creneau);
+      await afficher();
+      expect(fixture.componentInstance.erreur()).toContain(ar);
+      expect(texte()).not.toContain(fr);
+    }
   });
 });
