@@ -3,8 +3,8 @@ import { CommonModule, DOCUMENT } from '@angular/common';
 import { Meta, Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AnnuaireService, Medecin } from '../annuaire/annuaire.service';
-import { libelleLangue } from '../fiche-medecin/fiche-infos';
-import { SPECIALITES_SEO, liensLangues, lienPraticien, slugifier, wilayaParCode } from './referentiel-seo';
+import { libelleLangue, lienTelephone } from '../fiche-medecin/fiche-infos';
+import { SLUG_PHARMACIE, SPECIALITES_SEO, liensLangues, lienPraticien, slugifier, wilayaParCode } from './referentiel-seo';
 import { poserLangueDocument } from './page-seo';
 import { StatutHttpService } from './statut-http';
 import { ecrireJsonLd, fil, typeSchemaOrg } from './donnees-structurees';
@@ -24,7 +24,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     <main class="pp" [attr.dir]="ar ? 'rtl' : null" [attr.lang]="ar ? 'ar' : 'fr'">
       <p *ngIf="charge()" class="pp-muet">{{ ar ? 'جارٍ التحميل…' : 'Chargement…' }}</p>
 
-      <ng-container *ngIf="!charge() && !medecin()">
+      <ng-container *ngIf="!charge() && !medecin() && erreurTemporaire()">
+        <h1>{{ ar ? 'تعذّر تحميل الصفحة' : 'Fiche momentanément indisponible' }}</h1>
+        <p class="pp-muet">{{ ar ? 'تعذّر تحميل صفحة الطبيب. أعد المحاولة بعد لحظات.' : "La fiche n'a pas pu être chargée. Réessayez dans un instant." }}
+          <button type="button" class="pp-reessayer" (click)="reessayer()">{{ ar ? 'إعادة المحاولة' : 'Réessayer' }}</button></p>
+      </ng-container>
+
+      <ng-container *ngIf="!charge() && !medecin() && !erreurTemporaire()">
         <h1>{{ ar ? 'الطبيب غير موجود' : 'Praticien introuvable' }}</h1>
         <p class="pp-muet">{{ ar ? 'هذه الصفحة لم تعد موجودة.' : "Cette fiche n'existe plus." }}
           <a [routerLink]="p + '/specialites'">{{ ar ? 'ابحث عن طبيب' : 'Trouver un médecin' }}</a></p>
@@ -34,7 +40,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         <div class="pp-haut">
           <nav class="pp-fil" [attr.aria-label]="ar ? 'مسار التصفح' : 'Fil d’Ariane'">
             <a [routerLink]="ar ? '/ar' : '/'" class="pp-accueil">{{ ar ? 'الرئيسية' : 'Accueil' }}</a><span>›</span>
-            <a [routerLink]="p + '/specialites'">{{ ar ? 'الأطباء' : 'Médecins' }}</a>
+            <a [routerLink]="p + '/specialites'">{{ pharmacie ? (ar ? 'الصيدليات' : 'Pharmacies') : (ar ? 'الأطباء' : 'Médecins') }}</a>
             <ng-container *ngIf="specialiteConnue"><span>›</span>
               <a [routerLink]="[p + '/specialites', m.specialiteSlug]">{{ specialite }}</a></ng-container>
             <ng-container *ngIf="specialiteConnue && wilayaSlug"><span>›</span>
@@ -53,7 +59,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
             </div>
           </div>
           <div class="pp-action">
-            <a class="bouton pp-btn" [routerLink]="['/medecins', m.id]">{{ reservable() ? (ar ? 'احجز موعدًا' : 'Prendre rendez-vous') : (ar ? 'عرض الصفحة' : 'Voir la fiche') }}</a>
+            <a class="bouton pp-btn" [routerLink]="['/medecins', m.id]">{{ reservable() ? (ar ? 'احجز موعدًا' : 'Prendre rendez-vous') : (ar ? 'عرض الملف' : 'Voir la fiche') }}</a>
             <small *ngIf="reservable()">{{ ar ? 'المواعيد المتاحة والحجز بحساب نداويك مجاني. الدفع في العيادة.' : 'Disponibilités et réservation avec un compte Ndawik gratuit. Paiement au cabinet.' }}</small>
           </div>
         </section>
@@ -65,10 +71,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
             <div *ngIf="m.ville && !ar"><dt>Ville</dt><dd>{{ m.ville }}</dd></div>
             <div *ngIf="wilaya"><dt>{{ ar ? 'الولاية' : 'Wilaya' }}</dt><dd>{{ wilaya }}</dd></div>
             <div *ngIf="m.adresse"><dt>{{ ar ? 'العنوان' : 'Adresse' }}</dt><dd dir="auto">{{ m.adresse }}</dd></div>
-            <div *ngIf="m.telephoneCabinet"><dt>{{ ar ? 'هاتف العيادة' : 'Téléphone' }}</dt><dd dir="ltr"><a [href]="'tel:' + m.telephoneCabinet">{{ m.telephoneCabinet }}</a></dd></div>
+            <div *ngIf="m.telephoneCabinet"><dt>{{ ar ? 'هاتف العيادة' : 'Téléphone' }}</dt><dd dir="ltr"><a [href]="lienTel(m.telephoneCabinet)">{{ m.telephoneCabinet }}</a></dd></div>
             <div *ngIf="m.horaires"><dt>{{ ar ? 'أوقات العمل' : 'Horaires' }}</dt><dd dir="auto">{{ m.horaires }}</dd></div>
-            <div *ngIf="m.langues?.length"><dt>{{ ar ? 'اللغات' : 'Langues' }}</dt><dd>{{ langues(m.langues) }}</dd></div>
-            <div><dt>{{ ar ? 'الدفع' : 'Paiement' }}</dt><dd>{{ ar ? 'في العيادة (نقدًا أو ببطاقة الشفاء حسب الطبيب)' : 'Au cabinet (espèces ou carte Chifa selon le praticien)' }}</dd></div>
+            <div *ngIf="m.langues?.length"><dt>{{ ar ? 'اللغات المتحدَّث بها' : 'Langues parlées' }}</dt><dd>{{ langues(m.langues) }}</dd></div>
+            <div *ngIf="!pharmacie"><dt>{{ ar ? 'الدفع' : 'Paiement' }}</dt><dd>{{ ar ? 'في العيادة (نقدًا أو ببطاقة الشفاء حسب الطبيب)' : 'Au cabinet (espèces ou carte Chifa selon le praticien)' }}</dd></div>
           </dl>
         </section>
 
@@ -78,7 +84,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         </section>
 
         <section class="pp-bloc" *ngIf="confreres().length">
-          <h2>{{ ar ? 'أطباء آخرون' : 'Autres praticiens' }} : {{ specialite }}<ng-container *ngIf="wilaya"> {{ ar ? 'في' : 'à' }} {{ wilaya }}</ng-container></h2>
+          <h2>{{ pharmacie ? (ar ? 'صيدليات أخرى' : 'Autres pharmacies') : (ar ? 'أطباء آخرون' : 'Autres praticiens') }} : {{ specialite }}<ng-container *ngIf="wilaya"> {{ ar ? 'في' : 'à' }} {{ wilaya }}</ng-container></h2>
           <ul class="pp-confreres">
             <li *ngFor="let c of confreres()">
               <a [routerLink]="lien(c)"><strong dir="auto">{{ c.nomComplet }}</strong><small dir="auto">{{ ar ? wilaya : (c.ville || c.wilayaFr) }}</small></a>
@@ -134,6 +140,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   `]
 })
 export class PraticienPublicComponent implements OnInit {
+  /** Lien `tel:` nettoye du numero du cabinet. */
+  lienTel = lienTelephone;
   private route = inject(ActivatedRoute);
   private annuaire = inject(AnnuaireService);
   private title = inject(Title);
@@ -147,7 +155,12 @@ export class PraticienPublicComponent implements OnInit {
   reservable = signal(false);
   confreres = signal<Medecin[]>([]);
   charge = signal(true);
+  /** Panne passagere (reseau, 5xx) : la fiche existe peut-etre, on propose de reessayer au lieu de la dire disparue. */
+  erreurTemporaire = signal(false);
+  private idCourant = '';
   specialiteConnue = false;
+  /** Fiche d'une pharmacie : ni consultation ni cabinet (pas de ligne « Paiement »). */
+  pharmacie = false;
   /** Langue de la page (donnee de route) : prefixe '' en francais, '/ar' en arabe. */
   ar = false;
   p = '';
@@ -178,7 +191,11 @@ export class PraticienPublicComponent implements OnInit {
     return this.ar ? 'الطبيب غير موجود | نداويك' : 'Praticien introuvable | Ndawik';
   }
 
+  reessayer() { this.charger(this.idCourant); }
+
   private charger(id: string) {
+    this.idCourant = id;
+    this.erreurTemporaire.set(false);
     this.medecin.set(null);
     this.confreres.set([]);
     this.reservable.set(false);
@@ -199,6 +216,7 @@ export class PraticienPublicComponent implements OnInit {
         const spec = SPECIALITES_SEO.find((s) => s.slug === m.specialiteSlug);
         const wil = wilayaParCode(m.wilayaCode);
         this.specialiteConnue = !!spec;
+        this.pharmacie = m.specialiteSlug === SLUG_PHARMACIE;
         this.wilayaSlug = wil?.slug ?? null;
         this.specialite = spec ? (this.ar ? spec.nomAr : spec.nom) : m.specialiteFr;
         this.wilaya = wil ? (this.ar ? wil.nomAr : wil.nom) : (m.wilayaFr || '');
@@ -221,9 +239,14 @@ export class PraticienPublicComponent implements OnInit {
       error: (e: { status?: number }) => {
         this.charge.set(false);
         // Fiche inexistante : vraie 404 au rendu serveur (une API indisponible ne doit pas desindexer la page).
-        if (e?.status === 404) this.statut.introuvable();
-        this.title.setTitle(this.titreIntrouvable());
-        this.meta.updateTag({ name: 'robots', content: 'noindex' });
+        if (e?.status === 404) {
+          this.statut.introuvable();
+          this.title.setTitle(this.titreIntrouvable());
+          this.meta.updateTag({ name: 'robots', content: 'noindex' });
+        } else {
+          this.erreurTemporaire.set(true);
+          this.title.setTitle(this.ar ? 'الصفحة غير متاحة مؤقتًا | نداويك' : 'Fiche momentanément indisponible | Ndawik');
+        }
       },
     });
   }
