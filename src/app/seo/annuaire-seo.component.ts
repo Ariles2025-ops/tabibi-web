@@ -4,7 +4,7 @@ import { Meta, Title } from '@angular/platform-browser';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AnnuaireService, CommuneApi, Medecin } from '../annuaire/annuaire.service';
+import { AnnuaireService, CommuneApi, Medecin, PageMedecins } from '../annuaire/annuaire.service';
 import { TEXTES_SEO, TextesSeo } from './textes-seo';
 import { CONTENU_SPECIALITES } from './contenu-specialites';
 import { StatutHttpService } from './statut-http';
@@ -98,6 +98,9 @@ import {
             </a>
           </li>
         </ul>
+        <p *ngIf="!charge() && reste()" class="seo-plus">
+          <button type="button" class="seo-plus__btn" [disabled]="chargementPlus()" (click)="voirPlus()">{{ t.voirPlus }}</button>
+        </p>
         <p class="seo-note" *ngIf="!pharmacie">{{ t.note }}</p>
       </section>
 
@@ -177,6 +180,9 @@ import {
     .seo-med__txt strong { font-size:15px; overflow-wrap:anywhere; }
     .seo-med__txt small { color:var(--text3); font-size:13px; }
     .seo-resa { font-size:12px; font-weight:700; color:var(--vert); background:var(--tbi-mint); padding:3px 10px; border-radius:999px; }
+    .seo-plus { text-align:center; margin:18px 0 0; }
+    .seo-plus__btn { padding:10px 24px; border:1px solid var(--vert); border-radius:999px; background:#fff; color:var(--vert); font-weight:700; font-size:14px; cursor:pointer; font-family:inherit; }
+    .seo-plus__btn:disabled { opacity:.6; cursor:default; }
     .seo-note { color:var(--text3); font-size:13px; margin:14px 0 0; }
     .seo-apropos p { color:var(--text3); line-height:1.65; max-width:72ch; margin:0; }
     .seo-liens { display:flex; flex-wrap:wrap; gap:8px; }
@@ -224,7 +230,15 @@ export class AnnuaireSeoComponent implements OnInit {
   /** Vrai nombre de praticiens de la commune (0 hors page commune) ; la liste affichee est plafonnee par l'API. */
   totalCommune = 0;
 
-  totalAffiche(): number { return this.totalCommune || this.medecins().length; }
+  /** Total reel (en-tete X-Total-Count), nombre de fiches deja recues et page chargee (0 = premiere). */
+  private total = signal(0);
+  private recus = 0;
+  private pageCourante = 0;
+  chargementPlus = signal(false);
+
+  totalAffiche(): number { return this.totalCommune || this.total() || this.medecins().length; }
+  /** Reste-t-il des fiches a charger ? (faux des que le serveur renvoie une page vide) */
+  reste(): boolean { return this.recus < Math.max(this.total(), this.totalCommune); }
   t2 = TEXTES_COMMUNE.fr;
 
   /** Langue de la page (donnee de route) : '' en francais, '/ar' en arabe. */
@@ -289,6 +303,10 @@ export class AnnuaireSeoComponent implements OnInit {
     this.nomCommune = '';
     this.communesListe = [];
     this.totalCommune = 0;
+    this.total.set(0);
+    this.recus = 0;
+    this.pageCourante = 0;
+    this.chargementPlus.set(false);
     this.specialite = specSlug ? SPECIALITES_SEO.find((s) => s.slug === specSlug) ?? null : null;
     this.wilaya = wilSlug ? WILAYAS_SEO.find((w) => w.slug === wilSlug) ?? null : null;
     this.introuvable = (!!specSlug && !this.specialite) || (!!wilSlug && !this.wilaya)
@@ -367,14 +385,17 @@ export class AnnuaireSeoComponent implements OnInit {
       this.charge.set(true);
       this.erreur.set(false);
       const commune = this.communeSlug || undefined;
-      const liste$ = this.annuaire.rechercher(s?.slug, w?.code, undefined, commune);
+      const liste$ = this.annuaire.rechercherPage(s?.slug, w?.code, undefined, commune);
       // Page specialite x wilaya (hors pharmacie) : les communes viennent de /api/medecins/communes, pas des fiches listees.
       const avecCommunes = !!s && !!w && !this.pharmacie;
       const communes$ = avecCommunes
         ? this.annuaire.communes(s!.slug, w!.code).pipe(catchError(() => of(null)))
         : of(null);
       forkJoin([liste$, communes$]).subscribe({
-        next: ([liste, communes]) => {
+        next: ([page, communes]) => {
+          const liste = page.medecins;
+          this.recus = liste.length;
+          this.total.set(page.total);
           if (avecCommunes) this.appliquerCommunes(liste, communes, s!, w!, chemin);
           else this.medecins.set(liste);
           // Page specialite x wilaya sans aucun praticien : pas indexable (et absente du plan du site).
@@ -387,6 +408,29 @@ export class AnnuaireSeoComponent implements OnInit {
         error: () => { this.erreur.set(true); this.charge.set(false); },
       });
     }
+  }
+
+  /** « Voir plus » : charge la page suivante (le serveur plafonne a 50 fiches par appel) sans doublon d'id. */
+  voirPlus() {
+    if (this.chargementPlus() || !this.reste()) return;
+    this.chargementPlus.set(true);
+    const page = this.pageCourante + 1;
+    const spec = this.specialite?.slug, wil = this.wilaya?.code, commune = this.communeSlug || undefined;
+    const chemin = this.cheminLd;
+    this.annuaire.rechercherPage(spec, wil, undefined, commune, page).subscribe({
+      next: (r: PageMedecins) => {
+        this.pageCourante = page;
+        this.recus += r.medecins.length;
+        // Page vide : plus rien a charger (evite un bouton sans effet).
+        if (r.medecins.length === 0) { this.total.set(this.recus); this.totalCommune = Math.min(this.totalCommune, this.recus) || 0; }
+        const vus = new Set(this.medecins().map((m) => m.id));
+        const nouveaux = r.medecins.filter((m) => !vus.has(m.id) && (!this.communeSlug || slugCommune(m.ville) === this.communeSlug));
+        this.medecins.update((l) => [...l, ...nouveaux]);
+        this.chargementPlus.set(false);
+        this.donneesStructurees(chemin);
+      },
+      error: () => this.chargementPlus.set(false),
+    });
   }
 
   /**

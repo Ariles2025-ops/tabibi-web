@@ -17,7 +17,7 @@ import { SelecteurLangueComponent } from '../partage/selecteur-langue.component'
       <p class="visio-texte" style="color:var(--text3);line-height:1.6;margin:0 0 22px">
         {{ l.t('La consultation à distance par vidéo arrive bientôt sur Ndawik. En attendant, vos rendez-vous se passent au cabinet.', 'الاستشارة عن بُعد عبر الفيديو ستتوفر قريبًا على نداويك. وفي الانتظار، تتم مواعيدك في العيادة.') }}
       </p>
-      <a class="bouton" routerLink="/">{{ l.t("Retour à l'accueil", 'العودة إلى الرئيسية') }}</a>
+      <a class="bouton" [routerLink]="l.ar() ? '/ar' : '/'">{{ l.t("Retour à l'accueil", 'العودة إلى الرئيسية') }}</a>
     </main>
   `
 })

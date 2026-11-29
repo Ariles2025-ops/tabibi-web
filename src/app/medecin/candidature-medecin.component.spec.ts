@@ -121,6 +121,14 @@ describe('CandidatureMedecinComponent', () => {
     expect(texte()).not.toContain('Aucune candidature deposee.');
   });
 
+  it('limite la longueur du nom (160), du numero d ordre (40) et de la ville (80), comme l appli et l API', async () => {
+    await afficher();
+
+    expect((champ('nomComplet') as HTMLInputElement).maxLength).toBe(160);
+    expect((champ('numeroOrdre') as HTMLInputElement).maxLength).toBe(40);
+    expect((champ('ville') as HTMLInputElement).maxLength).toBe(80);
+  });
+
   it('refuse cote client un depot sans les champs obligatoires', async () => {
     await afficher();
 
@@ -145,6 +153,27 @@ describe('CandidatureMedecinComponent', () => {
     expect(texte()).toContain('En attente');
     expect(texte()).toContain("Votre candidature est en cours d'examen.");
     expect(formulaire()).toBeNull();
+  });
+
+  it('affiche « Ville (Wilaya) » quand la ville diffère de la wilaya', async () => {
+    service.maCandidature.and.returnValue(of({ ...EN_ATTENTE, ville: 'Hydra' }));
+    await afficher();
+    expect(texte()).toContain('Hydra (Alger)');
+  });
+
+  it('affiche la wilaya seule quand la ville est identique (jamais « Alger (Alger) »)', async () => {
+    service.maCandidature.and.returnValue(of({ ...EN_ATTENTE, ville: 'Alger' }));
+    await afficher();
+    expect(texte()).not.toContain('Alger (Alger)');
+    expect(texte()).toContain('Cardiologue · Alger · N° d');
+  });
+
+  it('affiche la wilaya seule quand la ville est vide (ni « Ville non précisée » ni parenthèses vides)', async () => {
+    service.maCandidature.and.returnValue(of({ ...EN_ATTENTE, ville: '  ' }));
+    await afficher();
+    expect(texte()).not.toContain('Ville non précisée');
+    expect(texte()).not.toContain('()');
+    expect(texte()).toContain('Cardiologue · Alger · N° d');
   });
 
   it('lit le statut sans tenir compte de la casse, comme l\'appli', async () => {
@@ -176,6 +205,18 @@ describe('CandidatureMedecinComponent', () => {
     expect(roles.recharger).toHaveBeenCalled();
     const agenda = fixture.nativeElement.querySelector('a[href="/medecin/agenda"]');
     expect(agenda?.textContent).toContain('Ouvrir mon agenda');
+  });
+
+  it('candidature validee mais suspendue : message de suspension, sans fiche ni agenda', async () => {
+    service.maCandidature.and.returnValue(of({ ...VALIDEE, suspendu: true }));
+    await afficher();
+
+    expect(texte()).toContain('Votre compte médecin est suspendu');
+    expect(texte()).toContain('contact@ndawik.com');
+    expect(texte()).not.toContain('vous figurez sur Ndawik');
+    expect(fixture.nativeElement.querySelector('a[href="/medecins/m1"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('a[href="/medecin/agenda"]')).toBeNull();
+    expect(auth.actualiserRoles).not.toHaveBeenCalled();
   });
 
   it('affiche le motif d une candidature refusee et un formulaire de nouveau depot prerempli', async () => {

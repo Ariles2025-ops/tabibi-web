@@ -152,6 +152,14 @@ describe('EspacePharmacieComponent', () => {
     formulaireReponse()!.dispatchEvent(new Event('submit'));
   }
 
+  it('invite a choisir sa wilaya tant qu aucune n est choisie (comme l\'appli), puis l\'invitation disparait', async () => {
+    await afficher();
+    expect(texte()).toContain('Choisissez votre wilaya pour voir les demandes.');
+
+    await chercher('16');
+    expect(texte()).not.toContain('Choisissez votre wilaya pour voir les demandes.');
+  });
+
   it('exige une wilaya puis liste les demandes ouvertes avec un formulaire de reponse par demande', async () => {
     await afficher();
 
@@ -232,6 +240,21 @@ describe('EspacePharmacieComponent', () => {
     expect(texte()).toContain('Réponse envoyée pour « Amoxicilline 1 g »');
     expect(formulaireReponse()).toBeNull();
     expect(lireMemorise()).toBeNull();
+  });
+
+  it('« Non » : le champ prix disparait et aucun prix n\'est envoye, meme saisi avant', async () => {
+    profils.monProfil.and.returnValue(of(PROFIL));
+    service.repondre.and.returnValue(of(REPONSE));
+    await afficher();
+
+    await cocherDisponible(true);
+    await saisirDansReponse('input[type="number"]', '850');
+    await cocherDisponible(false);
+    expect(formulaireReponse()!.querySelector('input[type="number"]')).toBeNull();
+    repondre();
+    await afficher();
+
+    expect(service.repondre).toHaveBeenCalledWith('b1', { nomPharmacie: 'Pharmacie El Amel', disponible: false, prixDa: null, commentaire: null });
   });
 
   it('affiche le { erreur } d un 409 (demande cloturee ou deja repondue) et recharge la liste', async () => {
@@ -319,6 +342,16 @@ describe('EspacePharmacieComponent', () => {
     expect(texte()).not.toContain('Marquer comme délivrée');
   });
 
+  it('un code inconnu (404) affiche le même message que la page publique et l\'appli, sans proposer la délivrance', async () => {
+    ordonnances.verifier.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    await afficher();
+    await saisir('codeOrdonnance', 'ZZ99ZZ99');
+    fixture.nativeElement.querySelector('section.bloc-delivrance form').dispatchEvent(new Event('submit'));
+    await afficher();
+    expect(texte()).toContain('Code inconnu : aucune ordonnance ne correspond à ce code.');
+    expect(texte()).not.toContain('Marquer comme délivrée');
+  });
+
   it('un code deja delivre reste un refus (rouge), contrairement a la delivrance qui vient d\'avoir lieu', async () => {
     ordonnances.verifier.and.returnValue(of({ valide: false, emiseLe: '2026-09-18T10:00:00Z', statut: 'DELIVREE', delivreeLe: '2026-09-19T09:30:00Z' }));
     await afficher();
@@ -383,6 +416,32 @@ describe('EspacePharmacieComponent', () => {
     expect(texte()).not.toContain('Ordonnance valide');
   });
 
+  it('lit le statut sans tenir compte de la casse, comme l\'appli (« expiree » = Expirée)', async () => {
+    ordonnances.verifier.and.returnValue(of({ valide: true, emiseLe: '2026-01-18T10:00:00Z', statut: ' expiree ' }));
+    await afficher();
+    await saisir('codeOrdonnance', 'AB12CD34');
+    fixture.nativeElement.querySelector('section.bloc-delivrance form').dispatchEvent(new Event('submit'));
+    await afficher();
+
+    expect(texte()).toContain('Expirée');
+    expect(texte()).not.toContain('Marquer comme délivrée');
+  });
+
+  it("une demande sans nom de médicament affiche « Médicament » (jamais vide), comme l'appli", async () => {
+    service.besoinsOuverts.and.returnValue(of([{ ...BESOIN, medicament: '  ' }]));
+    await afficher();
+    await chercher('16');
+    expect(fixture.nativeElement.querySelector('li strong').textContent.trim()).toBe('Médicament');
+  });
+
+  it("en arabe, une demande sans nom de médicament affiche « دواء »", async () => {
+    TestBed.inject(LangueService).ar.set(true);
+    service.besoinsOuverts.and.returnValue(of([{ ...BESOIN, medicament: '' }]));
+    await afficher();
+    await chercher('16');
+    expect(fixture.nativeElement.querySelector('li strong').textContent.trim()).toBe('دواء');
+  });
+
   describe('en arabe (comme l\'appli)', () => {
     beforeEach(() => TestBed.inject(LangueService).ar.set(true));
 
@@ -413,6 +472,16 @@ describe('EspacePharmacieComponent', () => {
       expect(service.repondre).toHaveBeenCalled();
       expect(texte()).toContain('تم إرسال الرد بخصوص «Amoxicilline 1 g»: المريض مُبلَّغ.');
       expect(texte()).not.toContain('le patient est prévenu');
+    });
+
+    it('traduit le code inconnu comme l\'appli', async () => {
+      ordonnances.verifier.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await afficher();
+      await saisir('codeOrdonnance', 'ZZ99ZZ99');
+      fixture.nativeElement.querySelector('section.bloc-delivrance form').dispatchEvent(new Event('submit'));
+      await afficher();
+      expect(texte()).toContain('رمز غير معروف: لا توجد أي وصفة تطابق هذا الرمز.');
+      expect(texte()).not.toContain('Code inconnu');
     });
 
     it('traduit la verification d\'une ordonnance', async () => {

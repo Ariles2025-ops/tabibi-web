@@ -10,6 +10,7 @@ import { LangueService } from '../partage/langue.service';
 import { SelecteurLangueComponent } from '../partage/selecteur-langue.component';
 import { Invitation, SecretaireService } from './secretaire.service';
 import { instantLisible } from '../partage/dates-lisibles';
+import { libelleMedecin } from '../messagerie/messagerie.service';
 
 interface InvitationAffichee extends Invitation {
   medecinNom: string;
@@ -85,9 +86,10 @@ export class InvitationsComponent implements OnInit {
     this.charger();
   }
 
-  charger() {
+  /** Recharge la liste ; [conserverMessages] garde le message d'echec deja affiche (apres un refus de l'API). */
+  charger(conserverMessages = false) {
     this.charge.set(true);
-    this.erreur.set('');
+    if (!conserverMessages) this.erreur.set('');
     this.service.invitations().subscribe({
       next: (liste) => {
         if (liste.length === 0) {
@@ -98,8 +100,8 @@ export class InvitationsComponent implements OnInit {
         forkJoin(
           liste.map((i) =>
             this.annuaire.medecin(i.medecinId).pipe(
-              map((m) => ({ ...i, medecinNom: m.nomComplet, medecinDetail: [m.specialiteFr, m.ville || m.wilayaFr].filter(Boolean).join(' · ') })),
-              catchError(() => of({ ...i, medecinNom: this.l.t('Un médecin', 'طبيب'), medecinDetail: '' })),
+              map((m) => ({ ...i, medecinNom: m.nomComplet?.trim() || libelleMedecin(i.medecinId, this.l.ar()), medecinDetail: [m.specialiteFr, m.ville || m.wilayaFr].filter(Boolean).join(' · ') })),
+              catchError(() => of({ ...i, medecinNom: libelleMedecin(i.medecinId, this.l.ar()), medecinDetail: '' })),
             ),
           ),
         ).subscribe((affichees) => {
@@ -152,7 +154,7 @@ export class InvitationsComponent implements OnInit {
       this.auth.seConnecter('/invitations');
     } else {
       this.erreur.set(e.error?.erreur ?? this.l.t("L'opération a échoué, veuillez réessayer.", 'فشلت العملية، يرجى المحاولة مرة أخرى.'));
-      this.charger();
+      this.charger(true);
     }
   }
 }

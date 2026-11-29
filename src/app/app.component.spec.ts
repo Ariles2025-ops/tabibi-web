@@ -107,6 +107,30 @@ describe('AppComponent', () => {
     expect(lien?.textContent?.trim()).toBe('حذف حسابي');
   });
 
+  it('ecran prive en arabe (choix du menu) : pied de page et bandeau en arabe, de droite a gauche, liens /ar (#342)', async () => {
+    await afficher();
+    TestBed.inject(LangueService).ar.set(true);
+    fixture.componentInstance.ecranPrive.set(true);
+    fixture.detectChanges();
+
+    const pied: HTMLElement = fixture.nativeElement.querySelector('footer');
+    expect(pied.getAttribute('dir')).toBe('rtl');
+    expect(pied.textContent).toContain('حمّل تطبيق نداويك');
+    expect(pied.textContent).not.toContain('Tous droits réservés');
+    expect(pied.querySelector('a[href="/ar/aide"]')).not.toBeNull();
+  });
+
+  it('page publique francaise : le choix « arabe » memorise ne change pas le pied de page', async () => {
+    await afficher();
+    TestBed.inject(LangueService).ar.set(true);
+    fixture.componentInstance.ecranPrive.set(false);
+    fixture.detectChanges();
+
+    const pied: HTMLElement = fixture.nativeElement.querySelector('footer');
+    expect(pied.getAttribute('dir')).toBeNull();
+    expect(pied.textContent).toContain('Tous droits réservés');
+  });
+
   it('pied de page : la colonne des liens vers les wilayas s\'intitule « Wilayas » (pas « Villes »), comme son lien', async () => {
     await afficher();
 
@@ -192,7 +216,7 @@ describe('AppComponent', () => {
     expect(fixture.nativeElement.querySelector('a[href="/admin"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('a[href="/admin/candidatures"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('a[href="/admin/avis"]')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('a[href="/messagerie"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('a[href="/messagerie"]')).toBeNull();
     expect(texteNav()).not.toContain('Espace médecin');
   });
 
@@ -203,8 +227,8 @@ describe('AppComponent', () => {
 
     expect(texteNav()).toContain('Espace pharmacie');
     expect(fixture.nativeElement.querySelector('a[href="/pharmacie"]')).not.toBeNull();
-    // Messagerie ouverte à tous les rôles, comme « Mon compte » de l'appli.
-    expect(fixture.nativeElement.querySelector('a[href="/messagerie"]')).not.toBeNull();
+    // L'API réserve la messagerie aux patients et aux médecins.
+    expect(fixture.nativeElement.querySelector('a[href="/messagerie"]')).toBeNull();
     expect(texteNav()).not.toContain('Espace médecin');
     expect(texteNav()).not.toContain('Administration');
   });
@@ -216,7 +240,7 @@ describe('AppComponent', () => {
 
     expect(texteNav()).toContain('Espace secrétaire');
     expect(fixture.nativeElement.querySelector('a[href="/secretaire"]')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('a[href="/messagerie"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('a[href="/messagerie"]')).toBeNull();
     expect(texteNav()).not.toContain('Espace médecin');
     expect(texteNav()).not.toContain('Administration');
   });
