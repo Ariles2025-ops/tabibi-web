@@ -36,7 +36,8 @@ interface Raccourci { lien: string; libelle: string; badge?: string; }
         <app-selecteur-langue />
       </div>
       <div *ngIf="!connecte()" style="display:flex;flex-direction:column;gap:12px;max-width:420px">
-        <p style="color:var(--text3);margin:0">{{ l.t('Créez votre compte avec votre adresse e-mail, ou connectez-vous par téléphone (code SMS), pour prendre rendez-vous.', 'أنشئ حسابك ببريدك الإلكتروني، أو سجّل الدخول برقم هاتفك (رمز SMS)، لحجز موعد.') }}</p>
+        <p *ngIf="inscriptionOuverte()" style="color:var(--text3);margin:0">{{ l.t('Créez votre compte avec votre adresse e-mail, ou connectez-vous par téléphone (code SMS), pour prendre rendez-vous.', 'أنشئ حسابك ببريدك الإلكتروني، أو سجّل الدخول برقم هاتفك (رمز SMS)، لحجز موعد.') }}</p>
+        <p *ngIf="!inscriptionOuverte()" style="color:var(--text3);margin:0">{{ l.t('Connectez-vous avec votre numéro de téléphone (code SMS) : votre compte est créé automatiquement.', 'سجّل الدخول برقم هاتفك (رمز SMS): يُنشأ حسابك تلقائيًا.') }} {{ l.t('Médecin ? Faites votre demande sur la page', 'طبيب؟ قدّم طلبك في صفحة') }} <a [routerLink]="l.ar() ? '/ar/praticien' : '/praticien'" style="color:var(--vert)">{{ l.t('Vous êtes praticien ?', 'هل أنت طبيب؟') }}</a></p>
         <button type="button" class="bouton" (click)="seConnecter()">{{ l.t('Se connecter', 'تسجيل الدخول') }}</button>
         <button *ngIf="inscriptionOuverte()" type="button" class="bouton-secondaire" (click)="sInscrireParEmail()">{{ l.t('Créer un compte', 'إنشاء حساب') }}</button>
       </div>
@@ -106,7 +107,7 @@ export class MoiComponent implements OnInit {
     // L'API (GET /api/conversations) réserve la messagerie aux rôles PATIENT et MEDECIN : pas de lien vers une impasse (403) pour les autres.
     const messagerie = { lien: '/messagerie', libelle: t('Messagerie', 'الرسائل') };
     // Comme « Vérifier une ordonnance » de « Mon compte » dans l'appli, ouvert à tous les rôles.
-    const verifier = { lien: '/verifier', libelle: t('Vérifier une ordonnance', 'التحقق من وصفة طبية') };
+    const verifier = { lien: this.l.ar() ? '/ar/verifier' : '/verifier', libelle: t('Vérifier une ordonnance', 'التحقق من وصفة طبية') };
     // Comme « Téléconsultation » de « Mon compte » dans l'appli : toujours visible, avec « Bientôt » tant que la visio n'est pas ouverte.
     const visio = {
       lien: r.includes('MEDECIN') ? '/medecin/teleconsultations' : '/teleconsultations',

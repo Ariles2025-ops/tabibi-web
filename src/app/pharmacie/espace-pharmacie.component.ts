@@ -92,7 +92,7 @@ function formulaireVide(): FormulaireReponse {
 
       <ul style="list-style:none;padding:0;margin:0;display:grid;gap:10px">
         <li *ngFor="let b of besoins()" style="background:#fff;box-shadow:var(--s1);border:1px solid var(--border);border-radius:12px;padding:14px">
-          <strong>{{ b.medicament }}</strong>
+          <strong>{{ nomMedicament(b) }}</strong>
           <span style="color:var(--text3)">
             · {{ wilaya(b.wilayaCode) }}<ng-container *ngIf="b.commune"> · {{ b.commune }}</ng-container>
             <ng-container *ngIf="dateLisible(b.publieLe); else dateInconnue">
@@ -122,7 +122,7 @@ function formulaireVide(): FormulaireReponse {
               </label>
             </fieldset>
             <div style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
-              <label style="display:grid;gap:4px;color:var(--text3);font-size:.9rem">
+              <label *ngIf="f.disponible !== false" class="champ-prix" style="display:grid;gap:4px;color:var(--text3);font-size:.9rem">
                 {{ l.t('Prix (DA)', 'السعر (دج)') }}
                 <input class="champ" type="number" min="0" step="1" [(ngModel)]="f.prixDa" [name]="'prix-' + b.id" [placeholder]="l.t('Ex. 850', 'مثال: 850')" style="color:var(--tbi-ink);font-size:1rem">
               </label>
@@ -194,6 +194,8 @@ export class EspacePharmacieComponent implements OnInit {
   /** Nom de la wilaya (referentiel) plutot que son code. */
   wilaya = (code: string | null | undefined): string => libelleWilaya(code, this.l.ar());
   l = inject(LangueService);
+  /** Nom du médicament demandé ; « Médicament » si l'API ne le renvoie pas (jamais vide ni « null »), comme l'appli. */
+  nomMedicament = (b: Pick<Besoin, 'medicament'>): string => b.medicament?.trim() || this.l.t('Médicament', 'دواء');
   dateLisible = (iso: string | null | undefined) => instantLisible(iso) !== null;
   private auth = inject(AuthService);
   private service = inject(DawiniService);
@@ -396,7 +398,8 @@ export class EspacePharmacieComponent implements OnInit {
     // Le nom vient du profil (l'API l'impose) ; sans profil, on oriente vers le formulaire de profil.
     const nomPharmacie = this.profil()?.nomComplet?.trim() ?? '';
     const prixSaisi = f.prixDa === null || f.prixDa === undefined ? '' : String(f.prixDa).trim();
-    const prixDa = prixSaisi === '' ? null : Number(prixSaisi);
+    // Un medicament indisponible n'a pas de prix : un prix reste eventuellement saisi avant de cocher « Non », on l'ecarte.
+    const prixDa = prixSaisi === '' || f.disponible === false ? null : Number(prixSaisi);
     const commentaire = f.commentaire.trim();
     this.succes.set('');
     if (!this.profil()) {
@@ -422,7 +425,7 @@ export class EspacePharmacieComponent implements OnInit {
       next: () => {
         this.enCours.set(null);
         this.repondus.update((ids) => new Set(ids).add(b.id));
-        this.succes.set(this.l.t(`Réponse envoyée pour « ${b.medicament} » : le patient est prévenu.`, `تم إرسال الرد بخصوص «${b.medicament}»: المريض مُبلَّغ.`));
+        this.succes.set(this.l.t(`Réponse envoyée pour « ${this.nomMedicament(b)} » : le patient est prévenu.`, `تم إرسال الرد بخصوص «${this.nomMedicament(b)}»: المريض مُبلَّغ.`));
         this.charger(b.wilayaCode);
       },
       error: (e: HttpErrorResponse) => {
