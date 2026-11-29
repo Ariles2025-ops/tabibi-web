@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { lienTelephone } from '../fiche-medecin/fiche-infos';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
@@ -35,7 +36,7 @@ import { PatientsService, RepertoirePatients, nomPatient, telephonePatient } fro
           <span style="flex:none;width:28px;height:28px;border-radius:999px;background:var(--blue-l);color:var(--blue-d);display:grid;place-items:center;font-weight:700;font-size:.85rem">{{ n + 1 }}</span>
           <span>
             <strong style="color:var(--ink)">{{ nom(i.patientId) }}</strong>
-            <a *ngIf="telephone(i.patientId) as tel" [href]="'tel:' + tel" dir="ltr" style="color:var(--text3);margin-inline-start:8px;text-decoration:none">
+            <a *ngIf="telephone(i.patientId) as tel" [href]="lienTel(tel)" dir="ltr" style="color:var(--text3);margin-inline-start:8px;text-decoration:none">
               <i class="fa fa-phone fa-xs"></i> {{ tel }}
             </a><br>
             <span style="color:var(--text3);font-size:.9rem" *ngIf="!date(i)">{{ l.t("Date d'inscription inconnue", 'تاريخ التسجيل غير معروف') }}</span>
@@ -90,6 +91,9 @@ export class ListeAttenteMedecinComponent implements OnInit {
   nom(patientId: string): string {
     return nomPatient(this.repertoire(), patientId, this.l.ar());
   }
+
+  /** Lien `tel:` nettoye (sans espaces ni points), comme l'appli. */
+  lienTel = lienTelephone;
 
   telephone(patientId: string): string {
     return telephonePatient(this.repertoire(), patientId);
