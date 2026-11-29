@@ -3,8 +3,9 @@ import { CommonModule, DOCUMENT } from '@angular/common';
 import { Meta, Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AnnuaireService, Medecin } from '../annuaire/annuaire.service';
-import { libelleLangue } from '../fiche-medecin/fiche-infos';
-import { SPECIALITES_SEO, liensLangues, lienPraticien, slugifier, wilayaParCode } from './referentiel-seo';
+import { libelleLangue, lienTelephone } from '../fiche-medecin/fiche-infos';
+import { SLUG_PHARMACIE, SPECIALITES_SEO, liensLangues, lienPraticien, slugifier, wilayaParCode } from './referentiel-seo';
+import { poserLangueDocument } from './page-seo';
 import { StatutHttpService } from './statut-http';
 import { ecrireJsonLd, fil, typeSchemaOrg } from './donnees-structurees';
 
@@ -13,6 +14,9 @@ import { ecrireJsonLd, fil, typeSchemaOrg } from './donnees-structurees';
  * Identite, specialite et lieu, bouton vers la fiche complete (disponibilites et reservation, avec compte),
  * maillage vers les confreres de la meme specialite et wilaya. Rendue cote serveur pour les moteurs de recherche.
  */
+/** Identifiant d'un praticien : UUID. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 @Component({
     selector: 'app-praticien-public',
     imports: [CommonModule, RouterLink],
@@ -20,17 +24,23 @@ import { ecrireJsonLd, fil, typeSchemaOrg } from './donnees-structurees';
     <main class="pp" [attr.dir]="ar ? 'rtl' : null" [attr.lang]="ar ? 'ar' : 'fr'">
       <p *ngIf="charge()" class="pp-muet">{{ ar ? 'جارٍ التحميل…' : 'Chargement…' }}</p>
 
-      <ng-container *ngIf="!charge() && !medecin()">
+      <ng-container *ngIf="!charge() && !medecin() && erreurTemporaire()">
+        <h1>{{ ar ? 'تعذّر تحميل الصفحة' : 'Fiche momentanément indisponible' }}</h1>
+        <p class="pp-muet">{{ ar ? 'تعذّر تحميل صفحة الطبيب. أعد المحاولة بعد لحظات.' : "La fiche n'a pas pu être chargée. Réessayez dans un instant." }}
+          <button type="button" class="pp-reessayer" (click)="reessayer()">{{ ar ? 'إعادة المحاولة' : 'Réessayer' }}</button></p>
+      </ng-container>
+
+      <ng-container *ngIf="!charge() && !medecin() && !erreurTemporaire()">
         <h1>{{ ar ? 'الطبيب غير موجود' : 'Praticien introuvable' }}</h1>
         <p class="pp-muet">{{ ar ? 'هذه الصفحة لم تعد موجودة.' : "Cette fiche n'existe plus." }}
-          <a [routerLink]="p + '/specialites'">{{ ar ? 'تصفّح الدليل' : "Parcourir l'annuaire" }}</a></p>
+          <a [routerLink]="p + '/specialites'">{{ ar ? 'ابحث عن طبيب' : 'Trouver un médecin' }}</a></p>
       </ng-container>
 
       <ng-container *ngIf="medecin() as m">
         <div class="pp-haut">
           <nav class="pp-fil" [attr.aria-label]="ar ? 'مسار التصفح' : 'Fil d’Ariane'">
-            <a routerLink="/">{{ ar ? 'الرئيسية' : 'Accueil' }}</a><span>›</span>
-            <a [routerLink]="p + '/specialites'">{{ ar ? 'دليل الأطباء' : 'Annuaire' }}</a>
+            <a [routerLink]="ar ? '/ar' : '/'" class="pp-accueil">{{ ar ? 'الرئيسية' : 'Accueil' }}</a><span>›</span>
+            <a [routerLink]="p + '/specialites'">{{ pharmacie ? (ar ? 'الصيدليات' : 'Pharmacies') : (ar ? 'الأطباء' : 'Médecins') }}</a>
             <ng-container *ngIf="specialiteConnue"><span>›</span>
               <a [routerLink]="[p + '/specialites', m.specialiteSlug]">{{ specialite }}</a></ng-container>
             <ng-container *ngIf="specialiteConnue && wilayaSlug"><span>›</span>
@@ -45,12 +55,12 @@ import { ecrireJsonLd, fil, typeSchemaOrg } from './donnees-structurees';
             <div class="pp-id__txt">
               <h1 dir="auto">{{ m.nomComplet }}</h1>
               <p>{{ specialite }}<ng-container *ngIf="lieu"> · {{ lieu }}</ng-container></p>
-              <span *ngIf="m.reservable" class="pp-resa">{{ ar ? 'الحجز متاح عبر الإنترنت' : 'Réservable en ligne' }}</span>
+              <span *ngIf="reservable()" class="pp-resa">{{ ar ? 'الحجز متاح عبر الإنترنت' : 'Réservable en ligne' }}</span>
             </div>
           </div>
           <div class="pp-action">
-            <a class="bouton pp-btn" [routerLink]="['/medecins', m.id]">{{ ar ? 'احجز موعدًا' : 'Prendre rendez-vous' }}</a>
-            <small>{{ ar ? 'المواعيد المتاحة والحجز بحساب طبيبي مجاني. الدفع في العيادة.' : 'Disponibilités et réservation avec un compte Tabibi gratuit. Paiement au cabinet.' }}</small>
+            <a class="bouton pp-btn" [routerLink]="['/medecins', m.id]">{{ reservable() ? (ar ? 'احجز موعدًا' : 'Prendre rendez-vous') : (ar ? 'عرض الملف' : 'Voir la fiche') }}</a>
+            <small *ngIf="reservable()">{{ ar ? 'المواعيد المتاحة والحجز بحساب نداويك مجاني. الدفع في العيادة.' : 'Disponibilités et réservation avec un compte Ndawik gratuit. Paiement au cabinet.' }}</small>
           </div>
         </section>
 
@@ -61,10 +71,10 @@ import { ecrireJsonLd, fil, typeSchemaOrg } from './donnees-structurees';
             <div *ngIf="m.ville && !ar"><dt>Ville</dt><dd>{{ m.ville }}</dd></div>
             <div *ngIf="wilaya"><dt>{{ ar ? 'الولاية' : 'Wilaya' }}</dt><dd>{{ wilaya }}</dd></div>
             <div *ngIf="m.adresse"><dt>{{ ar ? 'العنوان' : 'Adresse' }}</dt><dd dir="auto">{{ m.adresse }}</dd></div>
-            <div *ngIf="m.telephoneCabinet"><dt>{{ ar ? 'هاتف العيادة' : 'Téléphone' }}</dt><dd dir="ltr"><a [href]="'tel:' + m.telephoneCabinet">{{ m.telephoneCabinet }}</a></dd></div>
+            <div *ngIf="m.telephoneCabinet"><dt>{{ ar ? 'هاتف العيادة' : 'Téléphone' }}</dt><dd dir="ltr"><a [href]="lienTel(m.telephoneCabinet)">{{ m.telephoneCabinet }}</a></dd></div>
             <div *ngIf="m.horaires"><dt>{{ ar ? 'أوقات العمل' : 'Horaires' }}</dt><dd dir="auto">{{ m.horaires }}</dd></div>
-            <div *ngIf="m.langues?.length"><dt>{{ ar ? 'اللغات' : 'Langues' }}</dt><dd>{{ langues(m.langues) }}</dd></div>
-            <div><dt>{{ ar ? 'الدفع' : 'Paiement' }}</dt><dd>{{ ar ? 'في العيادة (نقدًا أو ببطاقة الشفاء حسب الطبيب)' : 'Au cabinet (espèces ou carte Chifa selon le praticien)' }}</dd></div>
+            <div *ngIf="m.langues?.length"><dt>{{ ar ? 'اللغات المتحدَّث بها' : 'Langues parlées' }}</dt><dd>{{ langues(m.langues) }}</dd></div>
+            <div *ngIf="!pharmacie"><dt>{{ ar ? 'الدفع' : 'Paiement' }}</dt><dd>{{ ar ? 'في العيادة (نقدًا أو ببطاقة الشفاء حسب الطبيب)' : 'Au cabinet (espèces ou carte Chifa selon le praticien)' }}</dd></div>
           </dl>
         </section>
 
@@ -74,7 +84,7 @@ import { ecrireJsonLd, fil, typeSchemaOrg } from './donnees-structurees';
         </section>
 
         <section class="pp-bloc" *ngIf="confreres().length">
-          <h2>{{ ar ? 'أطباء آخرون' : 'Autres praticiens' }} : {{ specialite }}<ng-container *ngIf="wilaya"> {{ ar ? 'في' : 'à' }} {{ wilaya }}</ng-container></h2>
+          <h2>{{ pharmacie ? (ar ? 'صيدليات أخرى' : 'Autres pharmacies') : (ar ? 'أطباء آخرون' : 'Autres praticiens') }} : {{ specialite }}<ng-container *ngIf="wilaya"> {{ ar ? 'في' : 'à' }} {{ wilaya }}</ng-container></h2>
           <ul class="pp-confreres">
             <li *ngFor="let c of confreres()">
               <a [routerLink]="lien(c)"><strong dir="auto">{{ c.nomComplet }}</strong><small dir="auto">{{ ar ? wilaya : (c.ville || c.wilayaFr) }}</small></a>
@@ -106,11 +116,11 @@ import { ecrireJsonLd, fil, typeSchemaOrg } from './donnees-structurees';
     .pp-fil a { color:var(--vert); text-decoration:none; font-weight:600; }
     .pp-carte { display:flex; justify-content:space-between; align-items:center; gap:20px; flex-wrap:wrap; background:#fff; border:1px solid var(--border); border-radius:20px; box-shadow:var(--s2); padding:24px; margin-bottom:28px; }
     .pp-id { display:flex; gap:16px; align-items:center; min-width:0; flex:1 1 320px; }
-    .pp-ava { flex:none; width:72px; height:72px; border-radius:20px; background:#E7F1EC; color:var(--vert); font-weight:800; font-size:24px; display:grid; place-items:center; }
+    .pp-ava { flex:none; width:72px; height:72px; border-radius:20px; background:var(--tbi-mint); color:var(--vert); font-weight:800; font-size:24px; display:grid; place-items:center; }
     .pp-id__txt { min-width:0; }
     .pp-id h1 { margin:0 0 4px; font-size:clamp(1.4rem,3vw,1.9rem); font-weight:800; letter-spacing:-.02em; overflow-wrap:anywhere; }
     .pp-id p { margin:0; color:var(--text3); }
-    .pp-resa { display:inline-block; margin-top:8px; font-size:12px; font-weight:700; color:var(--vert); background:#E7F1EC; padding:3px 10px; border-radius:999px; }
+    .pp-resa { display:inline-block; margin-top:8px; font-size:12px; font-weight:700; color:var(--vert); background:var(--tbi-mint); padding:3px 10px; border-radius:999px; }
     .pp-action { display:flex; flex-direction:column; gap:8px; align-items:flex-start; max-width:300px; }
     .pp-btn { text-decoration:none; }
     .pp-action small { color:var(--text3); font-size:12px; line-height:1.4; }
@@ -130,6 +140,8 @@ import { ecrireJsonLd, fil, typeSchemaOrg } from './donnees-structurees';
   `]
 })
 export class PraticienPublicComponent implements OnInit {
+  /** Lien `tel:` nettoye du numero du cabinet. */
+  lienTel = lienTelephone;
   private route = inject(ActivatedRoute);
   private annuaire = inject(AnnuaireService);
   private title = inject(Title);
@@ -138,10 +150,17 @@ export class PraticienPublicComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private statut = inject(StatutHttpService);
 
-  medecin = signal<(Medecin & { reservable?: boolean }) | null>(null);
+  medecin = signal<Medecin | null>(null);
+  /** Vrai si le medecin a des creneaux libres : le champ vient de la liste si la fiche ne le porte pas. */
+  reservable = signal(false);
   confreres = signal<Medecin[]>([]);
   charge = signal(true);
+  /** Panne passagere (reseau, 5xx) : la fiche existe peut-etre, on propose de reessayer au lieu de la dire disparue. */
+  erreurTemporaire = signal(false);
+  private idCourant = '';
   specialiteConnue = false;
+  /** Fiche d'une pharmacie : ni consultation ni cabinet (pas de ligne « Paiement »). */
+  pharmacie = false;
   /** Langue de la page (donnee de route) : prefixe '' en francais, '/ar' en arabe. */
   ar = false;
   p = '';
@@ -167,17 +186,37 @@ export class PraticienPublicComponent implements OnInit {
     return this.ar ? ['/ar' + l[0], ...l.slice(1)] : l;
   }
 
+  /** Titre de l'onglet d'une fiche absente, dans la langue de la page (comme la page 404). */
+  private titreIntrouvable(): string {
+    return this.ar ? 'الطبيب غير موجود | نداويك' : 'Praticien introuvable | Ndawik';
+  }
+
+  reessayer() { this.charger(this.idCourant); }
+
   private charger(id: string) {
-    this.charge.set(true);
+    this.idCourant = id;
+    this.erreurTemporaire.set(false);
     this.medecin.set(null);
     this.confreres.set([]);
+    this.reservable.set(false);
+    if (!UUID.test(id)) {
+      // Identifiant mal forme : inutile d'interroger l'API (qui repondrait 400), vraie 404 au rendu serveur.
+      this.charge.set(false);
+      this.statut.introuvable();
+      this.title.setTitle(this.titreIntrouvable());
+      this.meta.updateTag({ name: 'robots', content: 'noindex' });
+      return;
+    }
+    this.charge.set(true);
     this.annuaire.medecin(id).subscribe({
       next: (m) => {
         this.medecin.set(m);
+        this.reservable.set(m.reservable === true);
         this.charge.set(false);
         const spec = SPECIALITES_SEO.find((s) => s.slug === m.specialiteSlug);
         const wil = wilayaParCode(m.wilayaCode);
         this.specialiteConnue = !!spec;
+        this.pharmacie = m.specialiteSlug === SLUG_PHARMACIE;
         this.wilayaSlug = wil?.slug ?? null;
         this.specialite = spec ? (this.ar ? spec.nomAr : spec.nom) : m.specialiteFr;
         this.wilaya = wil ? (this.ar ? wil.nomAr : wil.nom) : (m.wilayaFr || '');
@@ -186,16 +225,28 @@ export class PraticienPublicComponent implements OnInit {
           : (m.ville && m.wilayaFr && m.ville !== m.wilayaFr ? `${m.ville} (${m.wilayaFr})` : (m.ville || m.wilayaFr || ''));
         this.referencer(m);
         this.annuaire.rechercher(m.specialiteSlug, m.wilayaCode).subscribe({
-          next: (liste) => this.confreres.set(liste.filter((c) => c.id !== m.id).slice(0, 12)),
+          next: (liste) => {
+            // La fiche (GET /api/medecins/{id}) peut ne pas porter « reservable » : la liste, elle, le fournit.
+            if (m.reservable === undefined && liste.some((c) => c.id === m.id && c.reservable)) {
+              this.reservable.set(true);
+              this.referencer(m);
+            }
+            this.confreres.set(liste.filter((c) => c.id !== m.id).slice(0, 12));
+          },
           error: () => undefined,
         });
       },
       error: (e: { status?: number }) => {
         this.charge.set(false);
         // Fiche inexistante : vraie 404 au rendu serveur (une API indisponible ne doit pas desindexer la page).
-        if (e?.status === 404) this.statut.introuvable();
-        this.title.setTitle('Praticien introuvable | Tabibi');
-        this.meta.updateTag({ name: 'robots', content: 'noindex' });
+        if (e?.status === 404) {
+          this.statut.introuvable();
+          this.title.setTitle(this.titreIntrouvable());
+          this.meta.updateTag({ name: 'robots', content: 'noindex' });
+        } else {
+          this.erreurTemporaire.set(true);
+          this.title.setTitle(this.ar ? 'الصفحة غير متاحة مؤقتًا | نداويك' : 'Fiche momentanément indisponible | Ndawik');
+        }
       },
     });
   }
@@ -204,15 +255,15 @@ export class PraticienPublicComponent implements OnInit {
     const ou = this.lieu ? (this.ar ? ` في ${this.lieu}` : ` à ${this.lieu}`) : '';
     const titre = `${m.nomComplet} — ${this.specialite}${ou}`;
     const description = this.ar
-      ? `${m.nomComplet}، ${this.specialite}${ou}. اطّلع على صفحة الطبيب واحجز موعدك عبر الإنترنت مع طبيبي. الدفع في العيادة.`
-      : `${m.nomComplet}, ${this.specialite}${ou}. Consultez la fiche et prenez rendez-vous en ligne avec Tabibi. Paiement au cabinet.`;
+      ? `${m.nomComplet}، ${this.specialite}${ou}. اطّلع على صفحة الطبيب${this.reservable() ? ' واحجز موعدك عبر الإنترنت مع نداويك. الدفع في العيادة.' : ' على نداويك.'}`
+      : `${m.nomComplet}, ${this.specialite}${ou}. Consultez la fiche sur Ndawik.${this.reservable() ? ' Prenez rendez-vous en ligne. Paiement au cabinet.' : ''}`;
     const chemin = `/praticiens/${m.id}/${slugifier(m.nomComplet)}`;
-    const url = `https://tabibi.doctor${this.p}${chemin}`;
+    const url = `https://ndawik.com${this.p}${chemin}`;
     this.lienAutreLangue = (this.ar ? '' : '/ar') + chemin;
     liensLangues(this.document, chemin);
-    this.document.documentElement.setAttribute('lang', this.ar ? 'ar' : 'fr');
+    poserLangueDocument(this.document, this.ar);
     this.meta.updateTag({ property: 'og:locale', content: this.ar ? 'ar_DZ' : 'fr_DZ' });
-    this.title.setTitle(`${titre} | Tabibi`);
+    this.title.setTitle(`${titre} | Ndawik`);
     this.meta.updateTag({ name: 'description', content: description });
     this.meta.updateTag({ name: 'robots', content: 'index, follow' });
     this.meta.updateTag({ property: 'og:title', content: titre });
@@ -228,7 +279,7 @@ export class PraticienPublicComponent implements OnInit {
     canonique.setAttribute('href', url);
 
     // Donnees structurees schema.org : fiche (Physician / Dentist / Pharmacy) et fil d'Ariane.
-    const racine = 'https://tabibi.doctor';
+    const racine = 'https://ndawik.com';
     const donnees = {
       '@context': 'https://schema.org',
       '@type': typeSchemaOrg(m.specialiteSlug),

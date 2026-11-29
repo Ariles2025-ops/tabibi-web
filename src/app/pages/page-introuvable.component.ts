@@ -15,7 +15,7 @@ import { StatutHttpService } from '../seo/statut-http';
       <p class="pg-intro">{{ ar ? 'الرابط غير صحيح أو أن الصفحة لم تعد موجودة.' : "Le lien est erroné ou la page n'existe plus." }}</p>
       <div class="pg-liens">
         <a class="bouton" [routerLink]="ar ? '/ar' : '/'">{{ ar ? 'العودة إلى الرئيسية' : "Retour à l'accueil" }}</a>
-        <a class="bouton-secondaire" [routerLink]="ar ? '/ar/specialites' : '/specialites'">{{ ar ? 'دليل الأطباء' : 'Annuaire des médecins' }}</a>
+        <a class="bouton-secondaire" [routerLink]="ar ? '/ar/specialites' : '/specialites'">{{ ar ? 'الأطباء' : 'Médecins' }}</a>
       </div>
     </main>
   `,
@@ -38,7 +38,7 @@ export class PageIntrouvableComponent implements OnInit {
   ngOnInit() {
     this.ar = this.router.url === '/ar' || this.router.url.startsWith('/ar/');
     this.statut.introuvable();
-    this.title.setTitle(this.ar ? 'الصفحة غير موجودة | طبيبي' : 'Page introuvable | Tabibi');
+    this.title.setTitle(this.ar ? 'الصفحة غير موجودة | نداويك' : 'Page introuvable | Ndawik');
     this.meta.updateTag({ name: 'robots', content: 'noindex' });
     this.document.head.querySelector('link[rel="canonical"]')?.remove();
   }

@@ -4,11 +4,13 @@ import { registerLocaleData } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import localeFr from '@angular/common/locales/fr';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { AnnuaireService, Medecin } from '../annuaire/annuaire.service';
 import { AuthService } from '../auth/auth.service';
 import { RoleService } from '../auth/role.service';
+import { PatientsService } from '../medecin/patients.service';
 import { Moi } from '../moi/moi.service';
+import { LangueService } from '../partage/langue.service';
 import { ConversationComponent } from './conversation.component';
 import { Conversation, Message, MessagerieService } from './messagerie.service';
 
@@ -22,6 +24,7 @@ const CONVERSATION: Conversation = {
   creeLe: '2026-09-18T10:00:00Z',
   dernierMessageLe: '2026-09-18T10:05:00Z',
   nonLus: 1,
+  fermee: false,
 };
 
 const DU_PATIENT: Message = {
@@ -56,6 +59,7 @@ describe('ConversationComponent', () => {
   let fixture: ComponentFixture<ConversationComponent>;
   let service: jasmine.SpyObj<MessagerieService>;
   let annuaire: jasmine.SpyObj<AnnuaireService>;
+  let patients: jasmine.SpyObj<PatientsService>;
   let auth: { pret: () => Promise<void>; estConnecte: () => boolean; seConnecter: jasmine.Spy };
   let profil: Moi | null;
   let estMedecin: ReturnType<typeof signal<boolean>>;
@@ -64,11 +68,13 @@ describe('ConversationComponent', () => {
     registerLocaleData(localeFr);
     profil = { sujet: PATIENT, nom: 'patient.demo', roles: ['PATIENT'] };
     estMedecin = signal(false);
-    service = jasmine.createSpyObj<MessagerieService>('MessagerieService', ['mesConversations', 'messages', 'envoyer']);
+    service = jasmine.createSpyObj<MessagerieService>('MessagerieService', ['mesConversations', 'messages', 'envoyer', 'fermer']);
     service.mesConversations.and.returnValue(of([CONVERSATION]));
     service.messages.and.returnValue(of([DU_PATIENT, DU_MEDECIN]));
     annuaire = jasmine.createSpyObj<AnnuaireService>('AnnuaireService', ['medecin']);
     annuaire.medecin.and.returnValue(of(MEDECIN));
+    patients = jasmine.createSpyObj<PatientsService>('PatientsService', ['patientsDuMedecin']);
+    patients.patientsDuMedecin.and.returnValue(of(new Map()));
     auth = { pret: () => Promise.resolve(), estConnecte: () => true, seConnecter: jasmine.createSpy('seConnecter') };
 
     TestBed.configureTestingModule({
@@ -78,6 +84,7 @@ describe('ConversationComponent', () => {
         { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: 'c1' })) } },
         { provide: MessagerieService, useValue: service },
         { provide: AnnuaireService, useValue: annuaire },
+        { provide: PatientsService, useValue: patients },
         { provide: AuthService, useValue: auth },
         { provide: RoleService, useValue: { charger: () => Promise.resolve(profil), estMedecin } },
         { provide: LOCALE_ID, useValue: 'fr' },
@@ -141,6 +148,33 @@ describe('ConversationComponent', () => {
     fixture.destroy();
   }));
 
+  it('écrit « date inconnue » (comme l appli) pour un message sans date d envoi', fakeAsync(() => {
+    service.messages.and.returnValue(of([{ ...DU_MEDECIN, envoyeLe: '' }]));
+    afficher();
+
+    expect(bulles()[0].textContent).toContain('date inconnue');
+
+    fixture.destroy();
+  }));
+
+  it('écrit « date inconnue » pour une date d envoi illisible, sans erreur du filtre date', fakeAsync(() => {
+    service.messages.and.returnValue(of([{ ...DU_MEDECIN, envoyeLe: 'pas-une-date' }]));
+    afficher();
+
+    expect(bulles()[0].textContent).toContain('date inconnue');
+
+    fixture.destroy();
+  }));
+
+  it('invite à écrire le premier message quand le fil est vide (comme l appli mobile)', fakeAsync(() => {
+    service.messages.and.returnValue(of([]));
+    afficher();
+
+    expect(texte()).toContain('Aucun message pour le moment. Écrivez le premier.');
+
+    fixture.destroy();
+  }));
+
   it('place les messages du medecin a droite et nomme le patient par un identifiant abrege quand je suis le medecin', fakeAsync(() => {
     profil = { sujet: MEDECIN_ID, nom: 'medecin.demo', roles: ['MEDECIN'] };
     estMedecin.set(true);
@@ -152,6 +186,29 @@ describe('ConversationComponent', () => {
     expect(annuaire.medecin).not.toHaveBeenCalled();
 
     fixture.destroy();
+  }));
+
+  it('affiche le nom du patient (liste des patients du medecin) quand je suis le medecin', fakeAsync(() => {
+    profil = { sujet: MEDECIN_ID, nom: 'medecin.demo', roles: ['MEDECIN'] };
+    estMedecin.set(true);
+    patients.patientsDuMedecin.and.returnValue(
+      of(new Map([[PATIENT, { patientId: PATIENT, nomComplet: 'Lina Mansouri', telephone: null, email: null }]])),
+    );
+    afficher();
+
+    expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Lina Mansouri');
+    expect(fixture.nativeElement.querySelector('h1').textContent).not.toContain('Patient 2222');
+
+    fixture.destroy();
+  }));
+
+  it('n abonne ni la route ni le minuteur de 30 s si la page est detruite avant la fin de ngOnInit', fakeAsync(() => {
+    fixture.detectChanges();
+    fixture.destroy();
+    tick(60_000);
+
+    expect(service.messages).not.toHaveBeenCalled();
+    expect(service.mesConversations).not.toHaveBeenCalled();
   }));
 
   it('active « Envoyer » des qu un texte est saisi, envoie le message puis recharge le fil et vide le champ', fakeAsync(() => {
@@ -207,6 +264,89 @@ describe('ConversationComponent', () => {
     fixture.destroy();
   }));
 
+  it('remplace le champ par une phrase claire quand le medecin a ferme la conversation', fakeAsync(() => {
+    service.mesConversations.and.returnValue(of([{ ...CONVERSATION, fermee: true }]));
+    afficher();
+
+    expect(texte()).toContain('Le médecin a fermé cette conversation.');
+    expect(zone()).toBeNull();
+
+    fixture.destroy();
+  }));
+
+  it('le medecin ferme la conversation apres confirmation, une seule fois malgre le double clic', fakeAsync(() => {
+    profil = { sujet: MEDECIN_ID, nom: 'dr.demo', roles: ['MEDECIN'] };
+    estMedecin.set(true);
+    const sujet = new Subject<unknown>();
+    service.fermer.and.returnValue(sujet);
+    spyOn(window, 'confirm').and.returnValue(true);
+    afficher();
+
+    const bouton = (): HTMLButtonElement => fixture.nativeElement.querySelector('[data-testid="fermer-conversation"]');
+    bouton().click();
+    afficher();
+    bouton().click();
+    expect(service.fermer).toHaveBeenCalledOnceWith('c1');
+
+    sujet.next({});
+    sujet.complete();
+    afficher();
+
+    expect(bouton()).toBeNull();
+    expect(texte()).toContain('Cette conversation est fermée.');
+    expect(zone()).toBeNull();
+
+    fixture.destroy();
+  }));
+
+  it('ne ferme rien si le medecin refuse la confirmation, et le patient n a pas le bouton', fakeAsync(() => {
+    profil = { sujet: MEDECIN_ID, nom: 'dr.demo', roles: ['MEDECIN'] };
+    estMedecin.set(true);
+    spyOn(window, 'confirm').and.returnValue(false);
+    afficher();
+    fixture.nativeElement.querySelector('[data-testid="fermer-conversation"]').click();
+    expect(service.fermer).not.toHaveBeenCalled();
+    fixture.destroy();
+
+    profil = { sujet: PATIENT, nom: 'patient.demo', roles: ['PATIENT'] };
+    estMedecin.set(false);
+    fixture = TestBed.createComponent(ConversationComponent);
+    afficher();
+    expect(fixture.nativeElement.querySelector('[data-testid="fermer-conversation"]')).toBeNull();
+    fixture.destroy();
+  }));
+
+  it('sur un 409 a l envoi, affiche la conversation fermee en retirant le champ', fakeAsync(() => {
+    service.envoyer.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { erreur: 'Conversation fermee.' } })));
+    afficher();
+
+    saisir('Bonjour');
+    boutonEnvoyer().click();
+    afficher();
+
+    expect(texte()).toContain('Le médecin a fermé cette conversation.');
+    expect(texte()).not.toContain('Conversation fermee.');
+    expect(zone()).toBeNull();
+
+    fixture.destroy();
+  }));
+
+  it('sur un 403 a l envoi, invite le patient a reprendre rendez-vous (et non « ne vous concerne pas »)', fakeAsync(() => {
+    service.envoyer.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403, error: { erreur: 'Vous ne pouvez plus ecrire a ce medecin.' } })));
+    afficher();
+
+    saisir('Bonjour');
+    boutonEnvoyer().click();
+    afficher();
+
+    expect(texte()).toContain('prenez un nouveau rendez-vous');
+    expect(texte()).not.toContain('ne vous concerne pas');
+    expect(fixture.nativeElement.querySelector('[data-testid="envoi-interdit"] a').getAttribute('href')).toBe('/medecins/' + MEDECIN_ID);
+    expect(zone()).toBeNull();
+
+    fixture.destroy();
+  }));
+
   it('relit le fil toutes les 30 secondes tant que la page est ouverte, et s arrete a la destruction', fakeAsync(() => {
     afficher();
     expect(service.messages).toHaveBeenCalledTimes(1);
@@ -247,5 +387,28 @@ describe('ConversationComponent', () => {
     expect(service.messages).not.toHaveBeenCalled();
 
     fixture.destroy();
+  }));
+
+  it('affiche le fil en arabe (de droite a gauche) avec les memes mots que l appli', fakeAsync(() => {
+    TestBed.inject(LangueService).ar.set(true);
+    try {
+      afficher();
+
+      expect(fixture.nativeElement.querySelector('main').getAttribute('dir')).toBe('rtl');
+      expect(texte()).toContain('العودة إلى الرسائل');
+      expect(texte()).toContain('رسالتك');
+      expect(texte()).toContain('إرسال');
+      expect(texte()).not.toContain('Envoyer');
+      expect(texte()).not.toContain('Retour à la messagerie');
+
+      service.messages.and.returnValue(of([]));
+      fixture.destroy();
+      fixture = TestBed.createComponent(ConversationComponent);
+      afficher();
+      expect(texte()).toContain('لا توجد رسائل حاليًا. اكتب أول رسالة.');
+      fixture.destroy();
+    } finally {
+      TestBed.inject(LangueService).ar.set(false);
+    }
   }));
 });

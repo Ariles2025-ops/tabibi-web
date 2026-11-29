@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { OAuthService } from 'angular-oauth2-oidc';
 import { ConfigService } from '../config/config.service';
 import { creerAuthConfig } from './auth.config';
-import { connexionFermee } from '../lancement';
+import { connexionFermee, inscriptionFermee } from '../lancement';
 
 /**
  * Fin wrapper d'OAuthService (Keycloak) : initialisation unique de l'OIDC
@@ -35,7 +35,9 @@ export class AuthService {
    */
   initialiser(): Promise<void> {
     if (!this.initialisation) {
-      this.initialisation = !this.navigateur
+      // Pre-lancement, visiteur sans acces equipe : personne ne peut se connecter, donc on ne contacte pas Keycloak
+      // (evite une requete discovery inutile, bloquee par CORS quand le site est ouvert depuis un autre domaine).
+      this.initialisation = !this.navigateur || connexionFermee()
         ? Promise.resolve()
         : this.config
             .charger()
@@ -55,8 +57,19 @@ export class AuthService {
     return this.initialiser();
   }
 
+  /** Faux tant que les comptes sont crees uniquement par l'equipe : les boutons « Créer un compte » sont masques. */
+  inscriptionOuverte(): boolean {
+    return !inscriptionFermee();
+  }
+
   estConnecte(): boolean {
     return this.navigateur && this.oauth.hasValidAccessToken();
+  }
+
+  /** Page « Lancement prochainement » dans la langue de la page courante (/ar/... -> version arabe). */
+  private pageBientot(): string {
+    const url = this.router.url;
+    return url === '/ar' || url.startsWith('/ar/') || url.startsWith('/ar?') ? '/ar/bientot' : '/bientot';
   }
 
   /**
@@ -66,7 +79,7 @@ export class AuthService {
   async seConnecter(retour: string = this.router.url): Promise<void> {
     if (!this.navigateur) return;
     // Pre-lancement : pas de connexion, page « Lancement prochainement ».
-    if (connexionFermee()) { this.router.navigateByUrl('/bientot'); return; }
+    if (connexionFermee()) { this.router.navigateByUrl(this.pageBientot()); return; }
     await this.initialiser();
     // Mot de passe exige a chaque connexion, meme si une session Keycloak existe encore dans ce navigateur.
     this.oauth.initCodeFlow(retour, { prompt: 'login' });
@@ -80,7 +93,8 @@ export class AuthService {
    */
   async sInscrireParEmail(retour: string = this.router.url): Promise<void> {
     if (!this.navigateur) return;
-    if (connexionFermee()) { this.router.navigateByUrl('/bientot'); return; }
+    // Phase de test : pas d'inscription libre (comptes crees par l'equipe sur demande).
+    if (connexionFermee() || inscriptionFermee()) { this.router.navigateByUrl(this.pageBientot()); return; }
     await this.initialiser();
     const urlAuth = this.oauth.loginUrl || '';
     // Cibler l'endpoint precis (pas le "/auth" present dans l'hote auth.tabibi.doctor).
