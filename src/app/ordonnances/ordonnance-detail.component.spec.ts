@@ -51,6 +51,14 @@ describe('OrdonnanceDetailComponent', () => {
     expect(el.querySelector('table')).toBeNull();
   });
 
+  it('le lien « Vérifier une ordonnance » mène à /ar/verifier en arabe et à /verifier en français', async () => {
+    expect((await afficher([])).querySelector('a[href^="/verifier"]')).not.toBeNull();
+    TestBed.resetTestingModule();
+    const el = await afficher([], 'EMISE', true);
+    expect(el.querySelector('a[href^="/ar/verifier"]')).not.toBeNull();
+    expect(el.querySelector('a[href^="/verifier"]')).toBeNull();
+  });
+
   it('confirme « Ordonnance émise. » (FR/AR) juste après l\'émission, et pas quand on ouvre ou recharge la page', async () => {
     expect((await afficher([])).querySelector('.ordonnance-emise')).toBeNull();
     TestBed.resetTestingModule();
@@ -63,6 +71,12 @@ describe('OrdonnanceDetailComponent', () => {
     const el = await afficher([{ medicament: 'Doliprane', posologie: '1 par jour', duree: '5 jours' }]);
     expect(el.textContent).not.toContain('Aucun médicament');
     expect(el.querySelectorAll('tbody tr').length).toBe(1);
+  });
+
+  it('affiche « - » quand la posologie ou la durée manque, comme l\'appli', async () => {
+    const el = await afficher([{ medicament: 'Doliprane', posologie: '', duree: null } as any]);
+    const cellules = Array.from(el.querySelectorAll('tbody tr td')).map((c) => c.textContent?.trim());
+    expect(cellules).toEqual(['Doliprane', '-', '-']);
   });
 
   it('propose « Copier le code », copie le code et confirme « Code copié »', async () => {

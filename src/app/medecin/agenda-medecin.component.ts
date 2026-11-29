@@ -1,4 +1,5 @@
 import { Component, LOCALE_ID, OnInit, computed, inject, signal } from '@angular/core';
+import { lienTelephone } from '../fiche-medecin/fiche-infos';
 import { CommonModule, formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
@@ -63,9 +64,9 @@ import { PatientsService, RepertoirePatients, nomPatient, telephonePatient } fro
             <div>
               <strong style="color:var(--ink)"><i class="fa fa-clock fa-xs" style="color:var(--blue)"></i> {{ r.debut | date:'HH:mm' }}</strong>
               <span class="badge-statut" [style.background]="estAbsent(r.statut) ? 'var(--red-l)' : 'var(--blue-l)'" [style.color]="estAbsent(r.statut) ? 'var(--red)' : 'var(--blue-d)'"
-                    style="display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;margin-left:6px">{{ libelleStatut(r.statut) }}</span><br>
+                    style="display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;margin-inline-start:6px">{{ libelleStatut(r.statut) }}</span><br>
               <span style="color:var(--text2)"><i class="fa fa-user fa-xs"></i> {{ r.nomPatient || nom(r.patientId) }}</span>
-              <a *ngIf="r.telephonePatient || telephone(r.patientId) as tel" [href]="'tel:' + tel" style="color:var(--text3);margin-left:8px;text-decoration:none">
+              <a *ngIf="r.telephonePatient || telephone(r.patientId) as tel" [href]="lienTel(tel)" style="color:var(--text3);margin-inline-start:8px;text-decoration:none">
                 <i class="fa fa-phone fa-xs"></i> {{ tel }}
               </a>
             </div>
@@ -86,6 +87,9 @@ import { PatientsService, RepertoirePatients, nomPatient, telephonePatient } fro
               <button type="button" class="bouton-secondaire" (click)="absentAConfirmer.set(null)" [disabled]="enCours() !== null">{{ l.t('Non', 'لا') }}</button>
             </div>
 
+            <p *ngIf="peutHonorer(r) && aConfirmer() !== r.id && absentAConfirmer() !== r.id" class="note-cloture" style="margin:0 0 8px;font-size:13px;color:var(--text2)">
+              {{ l.t('Sans action de votre part, ce rendez-vous sera marqué honoré 24 h après son début.', 'إذا لم تتخذوا أي إجراء، سيُسجَّل هذا الموعد تلقائيًا كموعد تم الحضور إليه بعد 24 ساعة من موعد بدايته.') }}
+            </p>
             <div *ngIf="aConfirmer() !== r.id && absentAConfirmer() !== r.id" style="display:flex;gap:8px;flex-wrap:wrap">
               <button *ngIf="peutHonorer(r)" type="button" class="bouton" (click)="honorer(r)" [disabled]="enCours() !== null">
                 {{ estEnCours(r, 'honorer') ? l.t('Enregistrement…', 'جارٍ التسجيل…') : l.t('Marquer honoré', 'تسجيل الحضور') }}
@@ -197,7 +201,7 @@ export class AgendaMedecinComponent implements OnInit {
         if (e.status === 401) {
           this.auth.seConnecter();
         } else if (e.status === 403) {
-          this.erreur.set(this.l.t('Cette page est réservée aux médecins.', 'هذه الصفحة مخصصة للأطباء.'));
+          this.erreur.set(this.l.t('Cette page est réservée aux médecins.', 'هذه الصفحة مخصّصة للأطباء.'));
         } else {
           this.erreur.set(e.error?.erreur ?? this.l.t("Impossible de charger l'agenda.", 'تعذّر تحميل المواعيد.'));
         }
@@ -213,6 +217,9 @@ export class AgendaMedecinComponent implements OnInit {
   nom(patientId: string): string {
     return nomPatient(this.repertoire(), patientId, this.l.ar());
   }
+
+  /** Lien `tel:` nettoye (sans espaces ni points), comme l'appli. */
+  lienTel = lienTelephone;
 
   telephone(patientId: string): string {
     return telephonePatient(this.repertoire(), patientId);
@@ -351,8 +358,15 @@ export class AgendaMedecinComponent implements OnInit {
   }
 
   /** Ordonnance possible sauf rendez-vous annule (ANNULE ou ANNULEE), patient absent ou rendez-vous pris par telephone (sans compte patient). */
-  peutRedigerOrdonnance(r: { statut: string; source?: string | null }): boolean {
-    return !estAnnule(r.statut) && r.statut !== 'ABSENT' && r.source !== 'TELEPHONE';
+  peutRedigerOrdonnance(r: { statut: string; source?: string | null; patientId?: string | null }): boolean {
+    // Comme `peutRedigerOrdonnance` de l'appli : statut et source lus sans tenir compte de la casse ni des espaces,
+    // et pas de lien sans patient (l'appli exige aussi un patientId).
+    return (
+      !estAnnule((r.statut ?? '').trim()) &&
+      !estAbsent(r.statut) &&
+      (r.source ?? '').trim().toUpperCase() !== 'TELEPHONE' &&
+      !!(r.patientId ?? '').toString().trim()
+    );
   }
 
   libelleStatut(statut: string): string {

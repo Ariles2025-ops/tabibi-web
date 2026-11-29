@@ -137,6 +137,18 @@ describe('AgendaMedecinComponent', () => {
     expect(medecinService.agenda).toHaveBeenCalledTimes(2);
   });
 
+  it('previent que le rendez-vous commence sera honore d office apres 24 h (pas sur un rendez-vous a venir)', () => {
+    medecinService.agenda.and.returnValue(of([COMMENCE]));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.note-cloture').length).toBe(1);
+    expect(texte()).toContain('24 h après son début');
+
+    medecinService.agenda.and.returnValue(of([CONFIRME]));
+    fixture = TestBed.createComponent(AgendaMedecinComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.note-cloture').length).toBe(0);
+  });
+
   it('pas de bouton « Annuler » sur un rendez-vous passe (le serveur le refuse)', () => {
     medecinService.agenda.and.returnValue(of([COMMENCE]));
     fixture.detectChanges();
@@ -212,6 +224,16 @@ describe('AgendaMedecinComponent', () => {
 
   it('RDV annulé (ANNULE ou ANNULEE) : pas de « Rédiger une ordonnance »', () => {
     medecinService.agenda.and.returnValue(of([{ ...CONFIRME, statut: 'ANNULE' }, { ...CONFIRME, id: 'r9', statut: 'ANNULEE' }]));
+    fixture.detectChanges();
+    expect(texte()).not.toContain('Rédiger une ordonnance');
+  });
+
+  it('statut « absent » ou source « telephone » en minuscules, ou sans patient : pas de « Rédiger une ordonnance » (comme l appli)', () => {
+    medecinService.agenda.and.returnValue(of([
+      { ...CONFIRME, statut: 'absent' },
+      { ...CONFIRME, id: 'r8', source: 'telephone' },
+      { ...CONFIRME, id: 'r7', patientId: '' },
+    ]));
     fixture.detectChanges();
     expect(texte()).not.toContain('Rédiger une ordonnance');
   });

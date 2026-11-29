@@ -3,6 +3,7 @@ import { CommonModule, DOCUMENT } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './auth/auth.service';
 import { LangueService } from './partage/langue.service';
+import { estEcranPrive } from './partage/ecran-prive';
 import { RoleService } from './auth/role.service';
 import { ClocheNotificationsComponent } from './notifications/cloche-notifications.component';
 import { ApiDisponibleService } from './partage/api-disponible.service';
@@ -15,10 +16,10 @@ import { SPECIALITES_SEO, WILAYAS_SEO } from './seo/referentiel-seo';
     selector: 'app-root',
     imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, ClocheNotificationsComponent],
     template: `
-    <div class="lancement-bandeau" *ngIf="prelancement" role="status" [attr.dir]="ar() ? 'rtl' : null">
-      <span class="lancement-bandeau__pastille">{{ ar() ? 'قريبًا' : 'Bientôt' }}</span>
-      <strong>{{ ar() ? 'الإطلاق قريبًا' : 'Lancement prochainement' }}</strong>
-      <span class="lancement-bandeau__txt">{{ ar() ? '— حجز المواعيد عبر الإنترنت متاح قريبًا جدًا. منصة طبية: ابحث عن طبيب من الآن.' : "— la prise de rendez-vous en ligne ouvre très bientôt. Trouvez déjà un médecin sur la plateforme." }}</span>
+    <div class="lancement-bandeau" *ngIf="prelancement" role="status" [attr.dir]="arPied() ? 'rtl' : null">
+      <span class="lancement-bandeau__pastille">{{ arPied() ? 'قريبًا' : 'Bientôt' }}</span>
+      <strong>{{ arPied() ? 'الإطلاق قريبًا' : 'Lancement prochainement' }}</strong>
+      <span class="lancement-bandeau__txt">{{ arPied() ? '— حجز المواعيد عبر الإنترنت متاح قريبًا جدًا. منصة طبية: ابحث عن طبيب من الآن.' : "— la prise de rendez-vous en ligne ouvre très bientôt. Trouvez déjà un médecin sur la plateforme." }}</span>
     </div>
     <div class="compte-supprime" *ngIf="compteSupprime()" role="status" [attr.dir]="l.ar() ? 'rtl' : null"
          style="background:#E7F3EF;color:#0F7560;font-weight:600;padding:10px 16px;text-align:center">
@@ -62,13 +63,11 @@ import { SPECIALITES_SEO, WILAYAS_SEO } from './seo/referentiel-seo';
             <div class="side__grouptitle">{{ l.t('Espace secrétaire', 'فضاء السكرتارية') }}</div>
             <a routerLink="/secretaire" routerLinkActive="actif">{{ l.t('Agenda du cabinet', 'مواعيد العيادة') }}</a>
             <a routerLink="/invitations" routerLinkActive="actif">{{ l.t('Invitations de cabinet', 'دعوات العيادات') }}</a>
-            <a routerLink="/messagerie" routerLinkActive="actif">{{ l.t('Messagerie', 'الرسائل') }}</a>
           </div>
 
           <div *ngIf="estPharmacie()" class="side__group">
             <div class="side__grouptitle">{{ l.t('Espace pharmacie', 'فضاء الصيدلية') }}</div>
             <a routerLink="/pharmacie" routerLinkActive="actif">{{ l.t('Demandes de médicaments', 'طلبات الأدوية') }}</a>
-            <a routerLink="/messagerie" routerLinkActive="actif">{{ l.t('Messagerie', 'الرسائل') }}</a>
           </div>
 
           <div *ngIf="estAdmin()" class="side__group">
@@ -77,7 +76,6 @@ import { SPECIALITES_SEO, WILAYAS_SEO } from './seo/referentiel-seo';
             <a routerLink="/admin/candidatures" routerLinkActive="actif">Candidatures</a>
             <a routerLink="/admin/demandes" routerLinkActive="actif">Demandes praticien</a>
             <a routerLink="/admin/avis" routerLinkActive="actif">Modération des avis</a>
-            <a routerLink="/messagerie" routerLinkActive="actif">{{ l.t('Messagerie', 'الرسائل') }}</a>
           </div>
 
           <div class="side__account">
@@ -99,61 +97,61 @@ import { SPECIALITES_SEO, WILAYAS_SEO } from './seo/referentiel-seo';
 
       <div class="content">
         <router-outlet />
-        <footer class="siteft" id="aide" [attr.dir]="ar() ? 'rtl' : null" [attr.lang]="ar() ? 'ar' : null">
+        <footer class="siteft" id="aide" [attr.dir]="arPied() ? 'rtl' : null" [attr.lang]="arPied() ? 'ar' : null">
           <div class="siteft__in">
             <div class="siteft__appli">
               <div class="siteft__appli-txt">
-                <b>{{ ar() ? 'حمّل تطبيق نداويك' : "Téléchargez l'appli Ndawik" }}</b>
-                <span>{{ ar() ? 'مواعيدك ورسائلك ووصفاتك في جيبك.' : 'Vos rendez-vous, messages et ordonnances dans votre poche.' }}</span>
+                <b>{{ arPied() ? 'حمّل تطبيق نداويك' : "Téléchargez l'appli Ndawik" }}</b>
+                <span>{{ arPied() ? 'مواعيدك ورسائلك ووصفاتك في جيبك.' : 'Vos rendez-vous, messages et ordonnances dans votre poche.' }}</span>
               </div>
               <div class="siteft__stores">
                 <a class="store" href="https://play.google.com/store/apps/details?id=dz.tabibi.app" target="_blank" rel="noopener">
                   <i class="fa-brands fa-google-play" aria-hidden="true"></i>
-                  <span><small>{{ ar() ? 'متوفر على' : 'Disponible sur' }}</small>Google Play</span>
+                  <span><small>{{ arPied() ? 'متوفر على' : 'Disponible sur' }}</small>Google Play</span>
                 </a>
                 <span class="store store--bientot" aria-disabled="true">
                   <i class="fa-brands fa-apple" aria-hidden="true"></i>
-                  <span><small>{{ ar() ? 'قريبًا على' : 'Bientôt sur' }}</small>App Store</span>
+                  <span><small>{{ arPied() ? 'قريبًا على' : 'Bientôt sur' }}</small>App Store</span>
                 </span>
               </div>
             </div>
             <div class="siteft__top">
               <div class="siteft__q">
-                <b>{{ ar() ? 'لديك سؤال؟' : 'Des questions ?' }}</b>
-                <span>{{ ar() ? 'اطّلع على المساعدة أو تواصل معنا.' : 'Consultez notre aide ou contactez-nous.' }}</span>
+                <b>{{ arPied() ? 'لديك سؤال؟' : 'Des questions ?' }}</b>
+                <span>{{ arPied() ? 'اطّلع على المساعدة أو تواصل معنا.' : 'Consultez notre aide ou contactez-nous.' }}</span>
               </div>
-              <a class="siteft__contact" href="mailto:contact@ndawik.com">{{ ar() ? 'اتصل بنا' : 'Nous contacter' }}</a>
+              <a class="siteft__contact" href="mailto:contact@ndawik.com">{{ arPied() ? 'اتصل بنا' : 'Nous contacter' }}</a>
             </div>
 
             <div class="siteft__cols">
               <div class="siteft__col">
-                <h2>{{ ar() ? 'نداويك' : 'Ndawik' }}</h2>
-                <a [routerLink]="pre() + '/aide'">{{ ar() ? 'مركز المساعدة' : "Centre d'aide" }}</a>
-                <a [routerLink]="pre() + '/a-propos'">{{ ar() ? 'عن نداويك' : 'À propos' }}</a>
-                <a [routerLink]="pre() + '/verifier'">{{ ar() ? 'التحقق من وصفة طبية' : 'Vérifier une ordonnance' }}</a>
-                <a href="/legal/mentions-legales.html">{{ ar() ? 'الإشعارات القانونية' : 'Mentions légales' }}</a>
-                <a href="/legal/cgu.html">{{ ar() ? 'شروط الاستخدام' : "Conditions d'utilisation" }}</a>
-                <a href="/legal/confidentialite.html">{{ ar() ? 'سياسة الخصوصية' : 'Politique de confidentialité' }}</a>
-                <a [routerLink]="pre() + '/supprimer-mon-compte'">{{ ar() ? 'حذف حسابي' : 'Supprimer mon compte' }}</a>
-                <a href="mailto:contact@ndawik.com">{{ ar() ? 'اتصل بنا' : 'Nous contacter' }}</a>
-                <a [routerLink]="pre() + '/praticien'">{{ ar() ? 'هل أنت طبيب؟' : 'Vous êtes praticien ?' }}</a>
+                <h2>{{ arPied() ? 'نداويك' : 'Ndawik' }}</h2>
+                <a [routerLink]="prePied() + '/aide'">{{ arPied() ? 'مركز المساعدة' : "Centre d'aide" }}</a>
+                <a [routerLink]="prePied() + '/a-propos'">{{ arPied() ? 'عن نداويك' : 'À propos' }}</a>
+                <a [routerLink]="prePied() + '/verifier'">{{ arPied() ? 'التحقق من وصفة طبية' : 'Vérifier une ordonnance' }}</a>
+                <a href="/legal/mentions-legales.html">{{ arPied() ? 'الإشعارات القانونية' : 'Mentions légales' }}</a>
+                <a href="/legal/cgu.html">{{ arPied() ? 'شروط الاستخدام' : "Conditions d'utilisation" }}</a>
+                <a href="/legal/confidentialite.html">{{ arPied() ? 'سياسة الخصوصية' : 'Politique de confidentialité' }}</a>
+                <a [routerLink]="prePied() + '/supprimer-mon-compte'">{{ arPied() ? 'حذف حسابي' : 'Supprimer mon compte' }}</a>
+                <a href="mailto:contact@ndawik.com">{{ arPied() ? 'اتصل بنا' : 'Nous contacter' }}</a>
+                <a [routerLink]="prePied() + '/praticien'">{{ arPied() ? 'هل أنت طبيب؟' : 'Vous êtes praticien ?' }}</a>
               </div>
               <div class="siteft__col">
-                <h2>{{ ar() ? 'التخصصات' : 'Spécialités' }}</h2>
-                <a *ngFor="let sp of specialitesPied" [routerLink]="[pre() + '/specialites', sp.slug]">{{ ar() ? sp.nomAr : sp.nom }}</a>
-                <a [routerLink]="pre() + '/specialites'" class="siteft__tout">{{ ar() ? 'جميع التخصصات ←' : 'Toutes les spécialités →' }}</a>
+                <h2>{{ arPied() ? 'التخصصات' : 'Spécialités' }}</h2>
+                <a *ngFor="let sp of specialitesPied" [routerLink]="[prePied() + '/specialites', sp.slug]">{{ arPied() ? sp.nomAr : sp.nom }}</a>
+                <a [routerLink]="prePied() + '/specialites'" class="siteft__tout">{{ arPied() ? 'جميع التخصصات ←' : 'Toutes les spécialités →' }}</a>
               </div>
               <div class="siteft__col">
-                <h2>{{ ar() ? 'الولايات' : 'Wilayas' }}</h2>
-                <a *ngFor="let w of wilayasPied" [routerLink]="[pre() + '/wilayas', w.slug]">{{ ar() ? w.nomAr : w.nom }}</a>
-                <a [routerLink]="pre() + '/wilayas'" class="siteft__tout">{{ ar() ? 'جميع الولايات ←' : 'Toutes les wilayas →' }}</a>
+                <h2>{{ arPied() ? 'الولايات' : 'Wilayas' }}</h2>
+                <a *ngFor="let w of wilayasPied" [routerLink]="[prePied() + '/wilayas', w.slug]">{{ arPied() ? w.nomAr : w.nom }}</a>
+                <a [routerLink]="prePied() + '/wilayas'" class="siteft__tout">{{ arPied() ? 'جميع الولايات ←' : 'Toutes les wilayas →' }}</a>
               </div>
             </div>
 
             <div class="siteft__bottom">
               <span class="siteft__logo"><img class="marque" src="assets/img/logo-ndawik.svg" alt="" width="26" height="26">ndawik</span>
-              <span class="siteft__copy">{{ ar() ? '© 2026 نداويك — جميع الحقوق محفوظة.' : '© 2026 Ndawik — Tous droits réservés.' }}</span>
-              <small class="siteft__ancien">{{ ar() ? 'نداويك (Tabibi سابقًا)' : 'Ndawik (anciennement Tabibi)' }}</small>
+              <span class="siteft__copy">{{ arPied() ? '© 2026 نداويك — جميع الحقوق محفوظة.' : '© 2026 Ndawik — Tous droits réservés.' }}</span>
+              <small class="siteft__ancien">{{ arPied() ? 'نداويك (Tabibi سابقًا)' : 'Ndawik (anciennement Tabibi)' }}</small>
             </div>
           </div>
         </footer>
@@ -167,6 +165,11 @@ export class AppComponent implements OnInit {
   /** Pages publiques en arabe (/ar...) : menu visiteur, bandeau et pied de page en arabe. */
   ar = signal(false);
   pre = computed(() => (this.ar() ? '/ar' : ''));
+  /** Ecran prive affiche (patient, medecin, secretaire, pharmacie) : sa langue est celle du menu, pas celle de l'URL. */
+  ecranPrive = signal(false);
+  /** Langue du bandeau et du pied de page : /ar sur les pages publiques, choix du menu sous un ecran prive. */
+  arPied = computed(() => this.ar() || (this.ecranPrive() && this.l.ar()));
+  prePied = computed(() => (this.arPied() ? '/ar' : ''));
   readonly specialitesPied = ['medecin-generaliste', 'cardiologue', 'dentiste', 'pediatre', 'gynecologue', 'dermatologue']
     .map((x) => SPECIALITES_SEO.find((s) => s.slug === x)!);
   readonly wilayasPied = ['16', '31', '25', '23', '9', '19'].map((c) => WILAYAS_SEO.find((w) => w.code === c)!);
@@ -223,6 +226,7 @@ export class AppComponent implements OnInit {
         this.menuOuvert.set(false);
         // Pages sans version arabe : on ne garde pas lang="ar" laisse par une page /ar visitee juste avant.
         if (estPageFrancaiseSeule(e.urlAfterRedirects)) remettreDocumentFrancais(this.document);
+        this.ecranPrive.set(estEcranPrive(e.urlAfterRedirects));
         this.ar.set(e.urlAfterRedirects === '/ar' || e.urlAfterRedirects.startsWith('/ar/') || e.urlAfterRedirects.startsWith('/ar?'));
       }
     });
