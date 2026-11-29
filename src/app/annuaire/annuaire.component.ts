@@ -1,3 +1,4 @@
+import { lieuCourt } from '../fiche-medecin/fiche-infos';
 import { Component, OnDestroy, OnInit, PLATFORM_ID, inject, signal } from '@angular/core';
 import { CommonModule, DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Meta, Title } from '@angular/platform-browser';
@@ -213,7 +214,7 @@ const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=dz.tabibi.app
             <div style="flex:1;min-width:0">
               <div class="doc-name" dir="auto">{{ m.nomComplet }}</div>
               <div class="doc-spec"><i class="fa fa-stethoscope fa-xs"></i>{{ specialiteDe(m) }}</div>
-              <div class="doc-loc"><i class="fa fa-location-dot fa-xs"></i>{{ m.ville || wilayaDe(m) }} ({{ wilayaDe(m) }})</div>
+              <div class="doc-loc"><i class="fa fa-location-dot fa-xs"></i>{{ lieuCourt(m.ville, wilayaDe(m)) }}</div>
             </div>
           </div>
           <div class="doc-footer">
@@ -687,6 +688,7 @@ export class AnnuaireComponent implements OnInit, OnDestroy {
 
   /** Specialite et wilaya d'un medecin renvoye par l'API, traduites sur /ar quand c'est possible. */
   specialiteDe(m: Medecin): string { return this.nomSpecialite(m.specialiteSlug, m.specialiteFr); }
+  lieuCourt = lieuCourt;
   wilayaDe(m: Medecin): string { return this.nomWilaya(m.wilayaCode, m.wilayaFr); }
 
   /** « 3 médecins trouvés » / « 50+ … » : nombre de medecins, accorde en francais ou en arabe. */

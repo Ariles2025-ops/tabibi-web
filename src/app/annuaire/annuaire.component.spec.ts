@@ -87,6 +87,20 @@ describe('AnnuaireComponent : cadenas sans resultat', () => {
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).querySelector('.docs-gate')).not.toBeNull();
   });
+
+  it('ville vide ou identique a la wilaya : « Alger », jamais « Alger (Alger) »', () => {
+    const retour = new Subject<Medecin[]>();
+    const fixture = creer(retour);
+    fixture.componentInstance.rechercher();
+    retour.next([
+      { id: 'a', nomComplet: 'A', ville: '', wilayaFr: 'Alger' } as Medecin,
+      { id: 'b', nomComplet: 'B', ville: 'Alger', wilayaFr: 'Alger' } as Medecin,
+      { id: 'c', nomComplet: 'C', ville: 'Bab Ezzouar', wilayaFr: 'Alger' } as Medecin,
+    ]);
+    fixture.detectChanges();
+    const lieux = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.doc-loc')).map((e) => e.textContent?.trim());
+    expect(lieux).toEqual(['Alger', 'Alger', 'Bab Ezzouar (Alger)']);
+  });
 });
 
 /** Le champ ne promet que ce que l'API fait : GET /api/medecins?q= ne filtre que sur le nom. */
