@@ -35,7 +35,7 @@ import { referencerPage } from '../seo/page-seo';
 
       <section class="pg-carte">
         <h2>2. Par e-mail</h2>
-        <p>Écrivez à <a href="mailto:contact@tabibi.doctor?subject=Suppression%20de%20mon%20compte">contact&#64;tabibi.doctor</a>
+        <p>Écrivez à <a href="mailto:contact@ndawik.com?subject=Suppression%20de%20mon%20compte">contact&#64;ndawik.com</a>
           depuis l'adresse e-mail de votre compte, ou en indiquant le numéro de téléphone du compte, avec l'objet
           « Suppression de mon compte ». Nous traitons la demande sous un mois au plus et vous confirmons la suppression.</p>
       </section>
@@ -44,14 +44,19 @@ import { referencerPage } from '../seo/page-seo';
         <h2>Ce qui est supprimé</h2>
         <ul>
           <li>Votre compte de connexion (téléphone, e-mail, mot de passe) et votre profil.</li>
-          <li>Vos rendez-vous, messages, listes d'attente, demandes Dawini et notifications.</li>
+          <li>Vos messages, listes d'attente, demandes Dawini et notifications.</li>
+          <li>Vos rendez-vous à venir sont annulés.</li>
         </ul>
         <h2>Ce qui peut être conservé</h2>
         <ul>
+          <li>Vos rendez-vous passés, sans aucun lien avec vous, dans l'agenda du médecin.</li>
+          <li>La note (sans commentaire) de vos avis.</li>
           <li>Les ordonnances, pour leur vérification par les pharmacies et les obligations légales : 10 ans au plus.</li>
           <li>Le journal de sécurité (accès au service) : 12 mois.</li>
           <li>Les sauvegardes, effacées d'elles-mêmes en 60 jours au plus.</li>
         </ul>
+        <h2>Si vous êtes médecin</h2>
+        <p>Vos rendez-vous à venir sont annulés (les patients concernés sont prévenus) et votre fiche publique est retirée de la plateforme.</p>
         <p>Pour en savoir plus, consultez notre <a href="/legal/confidentialite.html">politique de confidentialité</a>
           et les <a href="/legal/cgu.html">conditions d'utilisation</a>.</p>
       </section>
@@ -74,7 +79,7 @@ import { referencerPage } from '../seo/page-seo';
 
       <section class="pg-carte">
         <h2>2. عبر البريد الإلكتروني</h2>
-        <p>راسلنا على <a href="mailto:contact@tabibi.doctor?subject=%D8%AD%D8%B0%D9%81%20%D8%AD%D8%B3%D8%A7%D8%A8%D9%8A">contact&#64;tabibi.doctor</a>
+        <p>راسلنا على <a href="mailto:contact@ndawik.com?subject=%D8%AD%D8%B0%D9%81%20%D8%AD%D8%B3%D8%A7%D8%A8%D9%8A">contact&#64;ndawik.com</a>
           من البريد الإلكتروني المرتبط بحسابك، أو مع ذكر رقم هاتف الحساب، وعنوان الرسالة «حذف حسابي».
           نعالج الطلب في أجل أقصاه شهر ونؤكد لك الحذف.</p>
       </section>
@@ -83,14 +88,19 @@ import { referencerPage } from '../seo/page-seo';
         <h2>ما يتم حذفه</h2>
         <ul>
           <li>حساب الدخول الخاص بك (الهاتف والبريد الإلكتروني وكلمة المرور) وملفك الشخصي.</li>
-          <li>مواعيدك ورسائلك وقوائم الانتظار وطلبات دَويني والإشعارات.</li>
+          <li>رسائلك وقوائم الانتظار وطلبات داويني والإشعارات.</li>
+          <li>تُلغى مواعيدك القادمة.</li>
         </ul>
         <h2>ما قد يتم الاحتفاظ به</h2>
         <ul>
+          <li>مواعيدك السابقة، دون أي صلة بك، في أجندة الطبيب.</li>
+          <li>تقييم (النجوم) آرائك، دون التعليق.</li>
           <li>الوصفات الطبية، للتحقق منها من طرف الصيدليات ولأسباب قانونية: 10 سنوات على الأكثر.</li>
           <li>سجل الأمان (الدخول إلى الخدمة): 12 شهرًا.</li>
           <li>النسخ الاحتياطية، وتُمحى تلقائيًا في أجل أقصاه 60 يومًا.</li>
         </ul>
+        <h2>إذا كنت طبيبًا</h2>
+        <p>تُلغى مواعيدك القادمة (ويُبلَّغ المرضى المعنيون) وتُسحب صفحتك العامة من المنصة.</p>
         <p>لمعرفة المزيد، اطّلع على <a href="/legal/confidentialite.html">سياسة الخصوصية</a>
           و<a href="/legal/cgu.html">شروط الاستخدام</a>.</p>
       </section>
@@ -123,8 +133,8 @@ export class SupprimerCompteComponent implements OnInit {
     referencerPage(this.document, this.title, this.meta, {
       titre: this.ar ? 'حذف حسابي' : 'Supprimer mon compte',
       description: this.ar
-        ? 'كيف تحذف حسابك في نداويك: من التطبيق («ملفي الشخصي») أو من الموقع («حسابي») ثم «حذف حسابي»، أو عبر البريد الإلكتروني contact@tabibi.doctor.'
-        : "Comment supprimer votre compte Ndawik : depuis l'application (Mon profil) ou le site (Mon compte) puis « Supprimer mon compte », ou par e-mail à contact@tabibi.doctor.",
+        ? 'كيف تحذف حسابك في نداويك: من التطبيق («ملفي الشخصي») أو من الموقع («حسابي») ثم «حذف حسابي»، أو عبر البريد الإلكتروني contact@ndawik.com.'
+        : "Comment supprimer votre compte Ndawik : depuis l'application (Mon profil) ou le site (Mon compte) puis « Supprimer mon compte », ou par e-mail à contact@ndawik.com.",
       chemin: '/supprimer-mon-compte',
       ar: this.ar,
     });
