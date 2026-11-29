@@ -9,6 +9,8 @@ import { RoleService } from '../auth/role.service';
 import { LangueService } from '../partage/langue.service';
 import { SelecteurLangueComponent } from '../partage/selecteur-langue.component';
 import { Invitation, SecretaireService } from './secretaire.service';
+import { instantLisible } from '../partage/dates-lisibles';
+import { libelleMedecin } from '../messagerie/messagerie.service';
 
 interface InvitationAffichee extends Invitation {
   medecinNom: string;
@@ -42,7 +44,7 @@ interface InvitationAffichee extends Invitation {
           <div>
             <strong style="color:var(--ink);font-size:1.05rem">{{ i.medecinNom }}</strong>
             <div *ngIf="i.medecinDetail" style="color:var(--text3);font-size:.9rem">{{ i.medecinDetail }}</div>
-            <div style="color:var(--text3);font-size:.85rem">{{ l.t('Invitation du', 'دعوة بتاريخ') }} <span [attr.dir]="l.ar() ? 'ltr' : null">{{ i.creeLe | date:(l.ar() ? 'dd/MM/yyyy HH:mm' : 'd MMMM yyyy à HH:mm') }}</span></div>
+            <div *ngIf="dateLisible(i.creeLe)" class="date-invitation" style="color:var(--text3);font-size:.85rem">{{ l.t('Invitation du', 'دعوة بتاريخ') }} <span [attr.dir]="l.ar() ? 'ltr' : null">{{ i.creeLe | date:(l.ar() ? 'dd/MM/yyyy HH:mm' : 'd MMMM yyyy à HH:mm') }}</span></div>
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <button type="button" class="bouton" (click)="accepter(i)" [disabled]="enCours() !== null">
@@ -72,6 +74,9 @@ export class InvitationsComponent implements OnInit {
   erreur = signal('');
   succes = signal('');
 
+  /** Vrai si la date est lisible (sinon elle n'est pas affichee, comme dans l'appli). */
+  dateLisible = (iso: string | null | undefined) => instantLisible(iso) !== null;
+
   async ngOnInit() {
     await this.auth.pret();
     if (!this.auth.estConnecte()) {
@@ -81,9 +86,10 @@ export class InvitationsComponent implements OnInit {
     this.charger();
   }
 
-  charger() {
+  /** Recharge la liste ; [conserverMessages] garde le message d'echec deja affiche (apres un refus de l'API). */
+  charger(conserverMessages = false) {
     this.charge.set(true);
-    this.erreur.set('');
+    if (!conserverMessages) this.erreur.set('');
     this.service.invitations().subscribe({
       next: (liste) => {
         if (liste.length === 0) {
@@ -94,8 +100,8 @@ export class InvitationsComponent implements OnInit {
         forkJoin(
           liste.map((i) =>
             this.annuaire.medecin(i.medecinId).pipe(
-              map((m) => ({ ...i, medecinNom: m.nomComplet, medecinDetail: [m.specialiteFr, m.ville || m.wilayaFr].filter(Boolean).join(' · ') })),
-              catchError(() => of({ ...i, medecinNom: this.l.t('Un médecin', 'طبيب'), medecinDetail: '' })),
+              map((m) => ({ ...i, medecinNom: m.nomComplet?.trim() || libelleMedecin(i.medecinId, this.l.ar()), medecinDetail: [m.specialiteFr, m.ville || m.wilayaFr].filter(Boolean).join(' · ') })),
+              catchError(() => of({ ...i, medecinNom: libelleMedecin(i.medecinId, this.l.ar()), medecinDetail: '' })),
             ),
           ),
         ).subscribe((affichees) => {
@@ -123,7 +129,7 @@ export class InvitationsComponent implements OnInit {
         await this.auth.actualiserRoles();
         await this.roleService.recharger();
         this.enCours.set(null);
-        this.router.navigateByUrl('/secretaire');
+        this.router.navigateByUrl('/secretaire', { state: { invitationAcceptee: true } });
       },
       error: (e: HttpErrorResponse) => this.echec(e),
     });
@@ -148,7 +154,7 @@ export class InvitationsComponent implements OnInit {
       this.auth.seConnecter('/invitations');
     } else {
       this.erreur.set(e.error?.erreur ?? this.l.t("L'opération a échoué, veuillez réessayer.", 'فشلت العملية، يرجى المحاولة مرة أخرى.'));
-      this.charger();
+      this.charger(true);
     }
   }
 }

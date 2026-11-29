@@ -186,17 +186,46 @@ describe('MesConversationsComponent', () => {
       fixture = TestBed.createComponent(MesConversationsComponent);
       await afficher();
       expect(texte()).toContain('لا توجد محادثات حاليًا.');
-      expect(texte()).toContain('ابحث عن طبيب');
+      expect(texte()).toContain('ابحث عن ممارس');
     } finally {
       TestBed.inject(LangueService).ar.set(false);
     }
   });
 
   it('dit « Aucun message » quand la date du dernier message manque, au lieu d une phrase vide', async () => {
-    service.mesConversations.and.returnValue(of([{ ...RECENTE, dernierMessageLe: '' }]));
+    service.mesConversations.and.returnValue(of([{ ...RECENTE, dernierMessageLe: '', creeLe: '' }]));
     await afficher();
 
     expect(texte()).toContain('Aucun message');
+    expect(texte()).not.toContain('Dernier message le');
+  });
+
+  it('dit « Ouverte le … » (comme l appli) quand il n y a pas de dernier message mais une date d ouverture', async () => {
+    service.mesConversations.and.returnValue(of([{ ...RECENTE, dernierMessageLe: '', creeLe: '2026-09-18T10:00:00Z' }]));
+    await afficher();
+
+    expect(texte()).toContain('Ouverte le');
+    expect(texte()).not.toContain('Aucun message');
+  });
+  it('classe une conversation sans date de dernier message d après sa date d ouverture, et celles sans date en dernier (comme l appli)', async () => {
+    const sansMessage = { ...ANCIENNE, id: 'c3', medecinId: 'm3', dernierMessageLe: '', creeLe: '2026-09-15T10:00:00Z' };
+    const sansDate = { ...ANCIENNE, id: 'c4', medecinId: 'm4', dernierMessageLe: '', creeLe: '' };
+    service.mesConversations.and.returnValue(of([sansDate, ANCIENNE, sansMessage, RECENTE]));
+    await afficher();
+
+    const ids = Array.from(fixture.nativeElement.querySelectorAll('a[href^="/messagerie/"]')).map((a) => (a as HTMLAnchorElement).getAttribute('href'));
+    expect(ids).toEqual(['/messagerie/c1', '/messagerie/c3', '/messagerie/c2', '/messagerie/c4']);
+  });
+
+  it('traite une date illisible comme absente (comme l appli) : « Aucun message » ou « Ouverte le », sans erreur', async () => {
+    service.mesConversations.and.returnValue(of([
+      { ...RECENTE, dernierMessageLe: 'pas-une-date', creeLe: 'n-importe-quoi' },
+      { ...ANCIENNE, dernierMessageLe: 'pas-une-date', creeLe: '2026-09-10T10:00:00Z' },
+    ]));
+    await afficher();
+
+    expect(texte()).toContain('Aucun message');
+    expect(texte()).toContain('Ouverte le');
     expect(texte()).not.toContain('Dernier message le');
   });
 });
