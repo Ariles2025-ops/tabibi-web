@@ -230,7 +230,7 @@ const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=dz.tabibi.app
           <span class="docs-gate__ic"><i class="fa fa-lock" aria-hidden="true"></i></span>
           <h3>{{ texteNombre() }}</h3>
           <p *ngIf="inscriptionOuverte()">{{ t("La liste des médecins et leurs disponibilités sont réservées aux membres de Ndawik — c'est gratuit.", 'قائمة الأطباء ومواعيدهم المتاحة مخصّصة لأعضاء نداويك — والتسجيل مجاني.') }}</p>
-          <p *ngIf="!inscriptionOuverte()">{{ t("La liste des médecins et leurs disponibilités sont réservées aux membres de Ndawik. Pendant la phase de test, les comptes sont créés sur demande.", 'قائمة الأطباء ومواعيدهم المتاحة مخصّصة لأعضاء نداويك. خلال مرحلة التجربة تُنشأ الحسابات عند الطلب.') }}</p>
+          <p *ngIf="!inscriptionOuverte()">{{ t("La liste des médecins et leurs disponibilités sont réservées aux membres de Ndawik. Connectez-vous avec votre numéro de téléphone (code SMS) : votre compte est créé automatiquement.", 'قائمة الأطباء ومواعيدهم المتاحة مخصّصة لأعضاء نداويك. سجّل الدخول برقم هاتفك (رمز SMS): يُنشأ حسابك تلقائيًا.') }}</p>
           <div class="docs-gate__btns">
             <a *ngIf="inscriptionOuverte()" class="bouton" (click)="sInscrire()" tabindex="0" role="button" style="cursor:pointer">{{ t('Créer un compte', 'إنشاء حساب') }}</a>
             <a class="bouton-secondaire" (click)="seConnecter()" tabindex="0" role="button" style="cursor:pointer">{{ t('Se connecter', 'تسجيل الدخول') }}</a>
