@@ -326,6 +326,20 @@ describe('AnnuaireSeoComponent', () => {
     expect((c as any).description).toContain('120');
   });
 
+  it('page commune introuvable (< 3 praticiens) : titre, description, og et canonical comme une page introuvable (#337)', () => {
+    const f = creer({ specialite: 'cardiologue', wilaya: 'setif', commune: 'ain-arnat' }, [
+      { id: '1', nomComplet: 'Dr A', specialiteSlug: 'cardiologue', wilayaCode: '19', ville: 'Ain Arnat' } as unknown as Medecin,
+    ]);
+    expect(f.componentInstance.introuvable).toBeTrue();
+    const meta = TestBed.inject(Meta), t = TEXTES_SEO.fr;
+    expect(document.title).toBe(`${t.pageIntrouvable} | Ndawik`);
+    expect(meta.getTag('name="description"')?.content).toBe(t.descIntrouvable);
+    expect(meta.getTag('property="og:title"')?.content).toBe(`${t.pageIntrouvable} | Ndawik`);
+    expect(meta.getTag('property="og:description"')?.content).toBe(t.descIntrouvable);
+    expect(meta.getTag('name="robots"')?.content).toBe('noindex');
+    expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
+  });
+
   it('« Voir plus » : total reel affiche, page suivante chargee sans doublon, bouton masque quand tout est charge (#418)', () => {
     const fiche = (i: number) => ({ id: `m${i}`, nomComplet: `Dr M${i}`, specialiteSlug: 'medecin-generaliste', specialiteFr: 'Généraliste', wilayaCode: '16', wilayaFr: 'Alger', ville: 'Alger' }) as Medecin;
     const p0 = Array.from({ length: 50 }, (_, i) => fiche(i));

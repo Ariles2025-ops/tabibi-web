@@ -449,7 +449,14 @@ export class AnnuaireSeoComponent implements OnInit {
       this.medecins.set([]);
       this.titre = this.t.pageIntrouvable;
       this.intro = '';
+      this.description = this.t.descIntrouvable;
+      this.title.setTitle(`${this.titre} | Ndawik`);
+      this.meta.updateTag({ name: 'description', content: this.t.descIntrouvable });
+      this.meta.updateTag({ property: 'og:title', content: `${this.titre} | Ndawik` });
+      this.meta.updateTag({ property: 'og:description', content: this.t.descIntrouvable });
       this.meta.updateTag({ name: 'robots', content: 'noindex' });
+      // Pas de canonical vers la page parente.
+      this.document.head.querySelector('link[rel="canonical"]')?.remove();
       this.statut.introuvable();
       this.donneesStructurees(chemin);
       return;
