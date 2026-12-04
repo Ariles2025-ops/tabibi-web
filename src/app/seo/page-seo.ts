@@ -44,3 +44,16 @@ export function remettreDocumentFrancais(doc: Document): void {
   doc.documentElement.setAttribute('lang', 'fr');
   doc.documentElement.setAttribute('dir', 'ltr');
 }
+
+/**
+ * Pose lang="ar" dir="rtl" dans le texte HTML d'une page /ar (page de secours sans rendu serveur, ou rendu sans
+ * mise a jour du document) : lecteurs d'ecran et Google lisent la racine avant tout JavaScript.
+ */
+export function htmlAvecLangue(html: string, url: string): string {
+  const chemin = url.split(/[?#]/)[0];
+  if (chemin !== '/ar' && !chemin.startsWith('/ar/')) return html;
+  return html.replace(/<html\b([^>]*)>/i, (_m, attrs: string) => {
+    const sans = attrs.replace(/\s(lang|dir)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+    return `<html${sans} lang="ar" dir="rtl">`;
+  });
+}
