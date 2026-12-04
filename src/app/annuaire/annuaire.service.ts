@@ -48,8 +48,9 @@ export class AnnuaireService {
   }
 
   /** `commune` : slug de commune ; le filtre est applique cote API (la liste n'est plus limitee aux 50 premieres fiches). */
-  rechercher(specialite?: string, wilaya?: string, q?: string, commune?: string): Observable<Medecin[]> {
+  rechercher(specialite?: string, wilaya?: string, q?: string, commune?: string, taille?: number): Observable<Medecin[]> {
     let params = new HttpParams();
+    if (taille) params = params.set('taille', String(taille));
     if (specialite) params = params.set('specialite', specialite);
     if (wilaya) params = params.set('wilaya', wilaya);
     if (q) params = params.set('q', q);

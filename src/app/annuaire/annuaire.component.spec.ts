@@ -1,4 +1,4 @@
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { Subject, map, of, throwError } from 'rxjs';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { Title } from '@angular/platform-browser';
@@ -338,7 +338,42 @@ describe('AnnuaireComponent : pagination et commune', () => {
     expect(annuaire.rechercherPage.calls.mostRecent().args[3]).toBe('bab-ezzouar');
   });
 
-  it('l autocompletion du nom respecte la specialite et la wilaya choisies', fakeAsync(() => {
+  it('l autocompletion du nom respecte specialite, wilaya et commune, demande 6 fiches', fakeAsync(() => {
+    const annuaire = jasmine.createSpyObj<AnnuaireService>('AnnuaireService', ['rechercherPage', 'communes', 'rechercher']);
+    annuaire.communes.and.returnValue(of([]));
+    annuaire.rechercherPage.and.returnValue(of({ medecins: [], total: 0 }));
+    annuaire.rechercher.and.returnValue(of([]));
+    TestBed.configureTestingModule({
+      imports: [AnnuaireComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { estConnecte: () => true, pret: () => Promise.resolve() } },
+        { provide: AnnuaireService, useValue: annuaire },
+      ],
+    });
+    const fixture = TestBed.createComponent(AnnuaireComponent);
+    fixture.detectChanges();
+    flushMicrotasks();
+    const c = fixture.componentInstance;
+    c.specialite = 'dermatologue';
+    c.wilaya = '31';
+    c.commune = 'bab-el-oued';
+    c.q = 'Ben';
+    c.surSaisie();
+    tick(300);
+    expect(annuaire.rechercher).toHaveBeenCalledWith('dermatologue', '31', 'Ben', 'bab-el-oued', 6);
+    // Meme texte apres changement de filtre : nouvelle requete avec le nouveau filtre.
+    c.commune = '';
+    c.wilaya = '16';
+    c.surSaisie();
+    tick(300);
+    expect(annuaire.rechercher.calls.mostRecent().args).toEqual(['dermatologue', '16', 'Ben', undefined, 6]);
+    tick(400);
+  }));
+
+  it('l autocompletion ne lance aucune requete pour un visiteur non connecte', fakeAsync(() => {
     const annuaire = jasmine.createSpyObj<AnnuaireService>('AnnuaireService', ['rechercherPage', 'communes', 'rechercher']);
     annuaire.communes.and.returnValue(of([]));
     annuaire.rechercherPage.and.returnValue(of({ medecins: [], total: 0 }));
@@ -355,20 +390,12 @@ describe('AnnuaireComponent : pagination et commune', () => {
     });
     const fixture = TestBed.createComponent(AnnuaireComponent);
     fixture.detectChanges();
+    flushMicrotasks();
     const c = fixture.componentInstance;
-    c.specialite = 'dermatologue';
-    c.wilaya = '31';
-    c.surFiltre();
     c.q = 'Ben';
     c.surSaisie();
     tick(300);
-    expect(annuaire.rechercher).toHaveBeenCalledWith('dermatologue', '31', 'Ben');
-    // Meme texte apres changement de filtre : nouvelle requete avec le nouveau filtre.
-    c.wilaya = '16';
-    c.surFiltre();
-    c.surSaisie();
-    tick(300);
-    expect(annuaire.rechercher.calls.mostRecent().args).toEqual(['dermatologue', '16', 'Ben']);
+    expect(annuaire.rechercher).not.toHaveBeenCalled();
     tick(400);
   }));
 });
