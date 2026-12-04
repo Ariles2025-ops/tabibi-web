@@ -554,13 +554,14 @@ export class AnnuaireComponent implements OnInit, OnDestroy {
     this.abonnementAuto = this.saisie
       .pipe(
         debounceTime(250),
-        // Les suggestions respectent la specialite et la wilaya deja choisies (comme la liste principale).
-        map((t) => ({ t: t.trim(), s: this.specialite, w: this.wilaya })),
-        distinctUntilChanged((a, b) => a.t === b.t && a.s === b.s && a.w === b.w),
-        switchMap(({ t, s, w }) =>
-          t.length < 2
+        // Les suggestions respectent specialite, wilaya et commune deja choisies (comme la liste principale).
+        map((t) => ({ t: t.trim(), s: this.specialite, w: this.wilaya, c: this.commune })),
+        distinctUntilChanged((a, b) => a.t === b.t && a.s === b.s && a.w === b.w && a.c === b.c),
+        switchMap(({ t, s, w, c }) =>
+          // Visiteur non connecte : la liste n'est pas affichee, donc aucune requete.
+          t.length < 2 || !this.connecte()
             ? of<Medecin[]>([])
-            : this.service.rechercher(s || undefined, w || undefined, t).pipe(
+            : this.service.rechercher(s || undefined, w || undefined, t, c || undefined, 6).pipe(
                 map((liste) => liste.slice(0, 6)),
                 catchError(() => of<Medecin[]>([])),
               ),
