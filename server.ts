@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { CONFIGURATION_PAR_DEFAUT, ConfigurationApplication, configurationDepuisEnvironnement, configurationServeur } from './src/app/config/config.service';
 import bootstrap from './src/main.server';
 import { redirectionIndex, redirectionSeo } from './src/app/seo/anciennes-adresses';
+import { htmlAvecLangue } from './src/app/seo/page-seo';
 import { REPONSE_HTTP } from './src/app/seo/statut-http';
 import { MIN_PRATICIENS_COMMUNE, slugCommune } from './src/app/seo/communes';
 import { SPECIALITES_SEO, WILAYAS_SEO } from './src/app/seo/referentiel-seo';
@@ -231,7 +232,7 @@ export function app(): express.Express {
       if (repondu) return;
       repondu = true;
       console.error(`Rendu serveur de ${originalUrl} abandonne (${motif}) : page sans rendu envoyee.`, detail ?? '');
-      res.type('html').send(pageCsr);
+      res.type('html').send(htmlAvecLangue(pageCsr, originalUrl));
     };
     const delai = setTimeout(() => secours(`plus de ${DELAI_RENDU_MS} ms`), DELAI_RENDU_MS);
 
@@ -251,7 +252,7 @@ export function app(): express.Express {
         clearTimeout(delai);
         if (repondu) return;
         repondu = true;
-        res.type('html').send(html);
+        res.type('html').send(htmlAvecLangue(html, originalUrl));
       })
       .catch((erreur) => {
         clearTimeout(delai);
