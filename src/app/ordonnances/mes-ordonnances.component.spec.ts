@@ -3,7 +3,7 @@ import { LOCALE_ID } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { AnnuaireService, Medecin } from '../annuaire/annuaire.service';
 import { AuthService } from '../auth/auth.service';
 import { LangueService } from '../partage/langue.service';
@@ -66,7 +66,7 @@ describe('MesOrdonnancesComponent', () => {
       expect(texte).toContain('وصفاتي الطبية');
       expect(texte).toContain('ملغاة');
       expect(texte).toContain('مُسلَّمة');
-      expect(texte).toContain('ألغاها الطبيب : Erreur de dosage');
+      expect(texte).toContain('ألغاها الطبيب: Erreur de dosage');
       expect(texte).toContain('صُرفت في الصيدلية في 12/09/2026');
       expect(texte).not.toContain('Délivrée');
       expect(texte).not.toContain('Annulée');
@@ -84,5 +84,44 @@ describe('MesOrdonnancesComponent', () => {
     } finally {
       TestBed.inject(LangueService).ar.set(false);
     }
+  });
+
+  it('une ordonnance sans date lisible affiche « Date inconnue » et passe en fin de liste, comme dans l appli', async () => {
+    service.mes.and.returnValue(of([{ ...DELIVREE, id: 'o3', emiseLe: 'illisible' }, DELIVREE, ANNULEE]));
+    await afficher();
+    const items: HTMLLIElement[] = Array.from(fixture.nativeElement.querySelectorAll('li'));
+    expect(items.length).toBe(3);
+    expect(items[0].textContent).not.toContain('Date inconnue');
+    expect(items[2].textContent).toContain('Date inconnue');
+  });
+
+  it('un praticien dont la fiche est indisponible s affiche « Médecin » + identifiant abrégé (jamais vide), en français et en arabe', async () => {
+    service.mes.and.returnValue(of([{ ...DELIVREE, medecinId: 'abcdef12-0000-0000-0000-000000000000' }]));
+    const annuaire = TestBed.inject(AnnuaireService) as jasmine.SpyObj<AnnuaireService>;
+    annuaire.medecin.and.returnValue(throwError(() => new Error('indisponible')));
+    await afficher();
+    expect(fixture.nativeElement.textContent).toContain('Médecin abcdef12');
+    TestBed.inject(LangueService).ar.set(true);
+    try {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('طبيب abcdef12');
+    } finally {
+      TestBed.inject(LangueService).ar.set(false);
+    }
+  });
+
+  it('affiche le motif d\'annulation même si le statut est en minuscules, comme l\'appli', async () => {
+    service.mes.and.returnValue(of([{ ...ANNULEE, statut: 'annulee' }]));
+    await afficher();
+
+    expect(fixture.nativeElement.textContent).toContain('Annulée par le médecin : Erreur de dosage');
+  });
+
+  it('n\'affiche pas de « : » après « Annulée par le médecin » quand le motif est blanc, comme l\'appli', async () => {
+    service.mes.and.returnValue(of([{ ...ANNULEE, motifAnnulation: '   ' }]));
+    await afficher();
+
+    const info = fixture.nativeElement.querySelector('.info-statut') as HTMLElement;
+    expect(info.textContent?.trim()).toBe('Annulée par le médecin');
   });
 });

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { CONFIGURATION_PAR_DEFAUT, ConfigurationApplication, configurationDepuisEnvironnement, configurationServeur } from './src/app/config/config.service';
 import bootstrap from './src/main.server';
 import { redirectionIndex, redirectionSeo } from './src/app/seo/anciennes-adresses';
+import { htmlAvecLangue } from './src/app/seo/page-seo';
 import { REPONSE_HTTP } from './src/app/seo/statut-http';
 import { MIN_PRATICIENS_COMMUNE, slugCommune } from './src/app/seo/communes';
 import { SPECIALITES_SEO, WILAYAS_SEO } from './src/app/seo/referentiel-seo';
@@ -120,12 +121,38 @@ export function app(): express.Express {
   server.get('/sitemap.xml', (_req, res) => envoyerXml(res, 'index', async () => {
     const { total, taille } = await lirePlan(0);
     const pages = Math.ceil(total / taille);
-    const fichiers = ['sitemap-pages.xml', 'sitemap-pages-ar.xml', 'sitemap-communes.xml', 'sitemap-communes-ar.xml',
+    const fichiers = ['sitemap-pages.xml', 'sitemap-pages-ar.xml', 'sitemap-specialites.xml', 'sitemap-specialites-ar.xml', 'sitemap-communes.xml', 'sitemap-communes-ar.xml',
       ...Array.from({ length: pages }, (_, i) => `sitemap-praticiens-${i}.xml`),
       ...Array.from({ length: pages }, (_, i) => `sitemap-praticiens-ar-${i}.xml`)];
     return '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
       + fichiers.map((f) => `  <sitemap><loc>${site}/${f}</loc></sitemap>\n`).join('') + '</sitemapindex>\n';
   }));
+  // Pages specialite x wilaya : uniquement celles qui ont au moins un praticien (pas de page vide).
+  // Source : GET /api/medecins?specialite=&wilaya= (une requete par couple, resultat garde 12 h).
+  server.get(/^\/sitemap-specialites(-ar)?\.xml$/, (req, res) => {
+    const prefixe = (req.params as unknown as string[])[0] ? '/ar' : '';
+    return envoyerXml(res, `specialites${prefixe}`, async () => {
+      const couples = SPECIALITES_SEO.flatMap((sp) => WILAYAS_SEO.map((w) => ({ sp, w })));
+      const urls: string[] = [];
+      let prochain = 0, echecs = 0;
+      const ouvrier = async () => {
+        while (prochain < couples.length) {
+          const { sp, w } = couples[prochain++];
+          try {
+            const r = await fetch(`${api}/api/medecins?specialite=${encodeURIComponent(sp.slug)}&wilaya=${encodeURIComponent(w.code)}`);
+            if (!r.ok) throw new Error(`API ${r.status}`);
+            const lignes = (await r.json()) as unknown[];
+            if (Array.isArray(lignes) && lignes.length > 0) urls.push(`${sp.slug}/${w.slug}`);
+          } catch { echecs++; }
+        }
+      };
+      await Promise.all(Array.from({ length: 8 }, ouvrier));
+      if (echecs > couples.length / 2) throw new Error(`API medecins indisponible (${echecs}/${couples.length})`);
+      return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + urls.sort().map((u) => `  <url><loc>${site}${prefixe}/specialites/${u}</loc></url>\n`).join('')
+        + '</urlset>\n';
+    });
+  });
   // Pages specialite x wilaya x commune : uniquement les combinaisons d'au moins 3 praticiens (pas de page vide).
   // Source : GET /api/medecins/communes?specialite=&wilaya= -> [{ slug, nom, nombre }], une requete par couple
   // specialite x wilaya (resultat garde 12 h, requetes limitees en parallele).
@@ -205,7 +232,7 @@ export function app(): express.Express {
       if (repondu) return;
       repondu = true;
       console.error(`Rendu serveur de ${originalUrl} abandonne (${motif}) : page sans rendu envoyee.`, detail ?? '');
-      res.type('html').send(pageCsr);
+      res.type('html').send(htmlAvecLangue(pageCsr, originalUrl));
     };
     const delai = setTimeout(() => secours(`plus de ${DELAI_RENDU_MS} ms`), DELAI_RENDU_MS);
 
@@ -225,7 +252,7 @@ export function app(): express.Express {
         clearTimeout(delai);
         if (repondu) return;
         repondu = true;
-        res.type('html').send(html);
+        res.type('html').send(htmlAvecLangue(html, originalUrl));
       })
       .catch((erreur) => {
         clearTimeout(delai);

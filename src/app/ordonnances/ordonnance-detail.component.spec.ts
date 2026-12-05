@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { AnnuaireService } from '../annuaire/annuaire.service';
 import { AuthService } from '../auth/auth.service';
@@ -12,7 +12,7 @@ import { OrdonnanceDetailComponent } from './ordonnance-detail.component';
 
 /** Detail d'ordonnance : meme message que l'appli quand l'ordonnance n'a aucun medicament. */
 describe('OrdonnanceDetailComponent', () => {
-  async function afficher(lignes: Ordonnance['lignes'], statut = 'EMISE', arabe = false) {
+  async function afficher(lignes: Ordonnance['lignes'], statut = 'EMISE', arabe = false, emise = false) {
     const ordonnance = {
       id: 'o1', patientId: 'p1', medecinId: 'm1', emiseLe: '2026-12-04T09:00:00Z',
       statut, codeVerification: 'AB12CD34', lignes,
@@ -34,6 +34,9 @@ describe('OrdonnanceDetailComponent', () => {
       ],
     });
     TestBed.inject(LangueService).ar.set(arabe);
+    if (emise) {
+      spyOn(TestBed.inject(Router), 'getCurrentNavigation').and.returnValue({ extras: { state: { ordonnanceEmise: true } } } as any);
+    }
     const fixture = TestBed.createComponent(OrdonnanceDetailComponent);
     fixture.componentInstance['charger']('o1');
     fixture.detectChanges();
@@ -48,10 +51,32 @@ describe('OrdonnanceDetailComponent', () => {
     expect(el.querySelector('table')).toBeNull();
   });
 
+  it('le lien « Vérifier une ordonnance » mène à /ar/verifier en arabe et à /verifier en français', async () => {
+    expect((await afficher([])).querySelector('a[href^="/verifier"]')).not.toBeNull();
+    TestBed.resetTestingModule();
+    const el = await afficher([], 'EMISE', true);
+    expect(el.querySelector('a[href^="/ar/verifier"]')).not.toBeNull();
+    expect(el.querySelector('a[href^="/verifier"]')).toBeNull();
+  });
+
+  it('confirme « Ordonnance émise. » (FR/AR) juste après l\'émission, et pas quand on ouvre ou recharge la page', async () => {
+    expect((await afficher([])).querySelector('.ordonnance-emise')).toBeNull();
+    TestBed.resetTestingModule();
+    expect((await afficher([], 'EMISE', false, true)).querySelector('.ordonnance-emise')?.textContent).toContain('Ordonnance émise.');
+    TestBed.resetTestingModule();
+    expect((await afficher([], 'EMISE', true, true)).querySelector('.ordonnance-emise')?.textContent).toContain('تم إصدار الوصفة.');
+  });
+
   it('affiche le tableau quand l\'ordonnance a des médicaments', async () => {
     const el = await afficher([{ medicament: 'Doliprane', posologie: '1 par jour', duree: '5 jours' }]);
     expect(el.textContent).not.toContain('Aucun médicament');
     expect(el.querySelectorAll('tbody tr').length).toBe(1);
+  });
+
+  it('affiche « - » quand la posologie ou la durée manque, comme l\'appli', async () => {
+    const el = await afficher([{ medicament: 'Doliprane', posologie: '', duree: null } as any]);
+    const cellules = Array.from(el.querySelectorAll('tbody tr td')).map((c) => c.textContent?.trim());
+    expect(cellules).toEqual(['Doliprane', '-', '-']);
   });
 
   it('propose « Copier le code », copie le code et confirme « Code copié »', async () => {
