@@ -44,7 +44,7 @@ function formulaireVide(): DemandeProfil {
       <p style="margin:0 0 16px"><a routerLink="/moi" style="color:var(--vert)">{{ l.t('Retour à mon compte', 'العودة إلى حسابي') }}</a></p>
       <h1 style="color:var(--vert);margin:0 0 8px">{{ l.t('Mon profil', 'ملفي الشخصي') }}</h1>
       <p *ngIf="estPharmacie()" class="profil-intro-pharmacie" style="color:var(--text3);margin:0 0 20px">
-        {{ l.t('Le nom de votre pharmacie est montré aux patients dans vos réponses ; la wilaya sert à afficher les demandes de votre zone. Seul le nom de la pharmacie est obligatoire.', 'يظهر اسم صيدليتك للمرضى في ردودك ؛ وتُستعمل الولاية لعرض الطلبات الواردة من منطقتك. اسم الصيدلية وحده إجباري.') }}
+        {{ l.t('Le nom de votre pharmacie est montré aux patients dans vos réponses ; la wilaya sert à afficher les demandes de votre zone. Le nom et le téléphone de la pharmacie sont obligatoires.', 'يظهر اسم صيدليتك للمرضى في ردودك ؛ وتُستعمل الولاية لعرض الطلبات الواردة من منطقتك. اسم الصيدلية ورقم هاتفها إجباريان.') }}
       </p>
       <p *ngIf="!estPharmacie()" style="color:var(--text3);margin:0 0 20px">
         {{ l.t('Ces informations servent aux praticiens et aux rappels de rendez-vous. Seul le nom complet est obligatoire.', 'تُستعمل هذه المعلومات من طرف الأطباء ولتذكيرات المواعيد. الاسم الكامل وحده إجباري.') }}
@@ -63,7 +63,7 @@ function formulaireVide(): DemandeProfil {
           </label>
           <div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
             <label style="display:grid;gap:4px;color:var(--text3);font-size:.9rem">
-              {{ l.t('Téléphone', 'الهاتف') }}
+              {{ estPharmacie() ? l.t('Téléphone *', 'الهاتف *') : l.t('Téléphone', 'الهاتف') }}
               <input class="champ" [(ngModel)]="formulaire.telephone" name="telephone" type="tel" placeholder="0550 12 34 56" dir="ltr"
                      style="color:var(--tbi-ink);font-size:1rem">
             </label>
@@ -185,6 +185,11 @@ export class ProfilComponent implements OnInit {
     const motif = validerProfil(demande, new Date(), this.l.ar());
     if (motif) {
       this.erreur.set(motif);
+      return;
+    }
+    // L'API refuse toute reponse Dawini d'une pharmacie sans telephone : on l'exige des l'enregistrement.
+    if (this.estPharmacie() && !demande.telephone) {
+      this.erreur.set(this.l.t('Indiquez le téléphone de votre pharmacie.', 'أدخل رقم هاتف صيدليتك.'));
       return;
     }
     this.erreur.set('');

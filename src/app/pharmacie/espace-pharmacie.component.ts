@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { catchError, of } from 'rxjs';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
 import { Besoin, DawiniService, DemandeReponse, libelleReponses, libelleWilaya } from '../dawini/dawini.service';
 import { Profil, ProfilService } from '../moi/profil.service';
@@ -34,7 +35,7 @@ function formulaireVide(): FormulaireReponse {
  */
 @Component({
     selector: 'app-espace-pharmacie',
-    imports: [CommonModule, FormsModule, SelecteurLangueComponent],
+    imports: [CommonModule, FormsModule, RouterLink, SelecteurLangueComponent],
     template: `
     <main style="max-width:720px;margin:32px auto;padding:0 16px" [attr.dir]="l.ar() ? 'rtl' : null" [attr.lang]="l.ar() ? 'ar' : null">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 8px">
@@ -72,7 +73,7 @@ function formulaireVide(): FormulaireReponse {
             <input class="champ" [(ngModel)]="profilNom" name="profilNom" required maxlength="120" [placeholder]="l.t('Ex. Pharmacie El Amel', 'مثال: صيدلية الأمل')" style="color:var(--ink);font-size:1rem">
           </label>
           <label style="display:grid;gap:4px;color:var(--text3);font-size:.9rem">
-            {{ l.t('Téléphone', 'الهاتف') }}
+            {{ l.t('Téléphone *', 'الهاتف *') }}
             <input class="champ" [(ngModel)]="profilTelephone" name="profilTelephone" inputmode="tel" [placeholder]="l.t('Ex. 0550123456', 'مثال: 0550123456')" dir="ltr" style="color:var(--ink);font-size:1rem">
           </label>
           <label style="display:grid;gap:4px;color:var(--text3);font-size:.9rem">
@@ -112,6 +113,10 @@ function formulaireVide(): FormulaireReponse {
             <p *ngIf="profil() as p" class="nom-reponse" style="margin:0;color:var(--text3);font-size:.9rem">{{ l.t('Répondre au nom de :', 'الرد باسم:') }} <strong>{{ p.nomComplet }}</strong></p>
             <p *ngIf="!profil() && !profilEnErreur()" class="nom-manquant" style="margin:0;color:#b3261e;font-size:.9rem">{{ l.t("Renseignez d'abord le nom de votre pharmacie ci-dessus", 'أدخل أولًا اسم صيدليتك أعلاه') }}</p>
             <p *ngIf="!profil() && profilEnErreur()" class="nom-manquant" style="margin:0;color:#b3261e;font-size:.9rem">{{ l.t("Le profil de votre pharmacie n'est pas chargé : utilisez « Réessayer » ci-dessus.", 'ملف صيدليتك غير محمَّل: استعمل «إعادة المحاولة» أعلاه.') }}</p>
+            <p *ngIf="telephoneManquant()" class="telephone-manquant" style="margin:0;color:#b3261e;font-size:.9rem">
+              {{ l.t('Renseignez le téléphone de votre pharmacie dans votre profil', 'أدخل رقم هاتف صيدليتك في ملفك الشخصي') }} —
+              <a routerLink="/moi/profil" style="color:var(--vert)">{{ l.t('Ouvrir mon profil', 'فتح ملفي الشخصي') }}</a>
+            </p>
             <fieldset style="border:0;padding:0;margin:0;display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:var(--text3);font-size:.9rem">
               <legend style="padding:0;margin:0 0 4px">{{ l.t('Médicament disponible *', 'الدواء متوفر *') }}</legend>
               <label style="display:flex;gap:6px;align-items:center;color:var(--tbi-ink);font-size:1rem">
@@ -132,7 +137,7 @@ function formulaireVide(): FormulaireReponse {
               </label>
             </div>
             <div>
-              <button type="submit" class="bouton" [disabled]="enCours() !== null || !profil()">
+              <button type="submit" class="bouton" [disabled]="enCours() !== null || !profil() || telephoneManquant()">
                 {{ enCours() === b.id ? l.t('Envoi…', 'جارٍ الإرسال…') : l.t('Répondre', 'رد') }}
               </button>
             </div>
@@ -287,6 +292,10 @@ export class EspacePharmacieComponent implements OnInit {
       this.erreurProfil.set(this.l.t('Indiquez le nom de votre pharmacie.', 'أدخل اسم صيدليتك.'));
       return;
     }
+    if (!telephone) {
+      this.erreurProfil.set(this.l.t('Indiquez le téléphone de votre pharmacie.', 'أدخل رقم هاتف صيدليتك.'));
+      return;
+    }
     if (!wilayaCode) {
       this.erreurProfil.set(this.l.t('Choisissez la wilaya de votre pharmacie.', 'اختر ولاية صيدليتك.'));
       return;
@@ -393,6 +402,12 @@ export class EspacePharmacieComponent implements OnInit {
     });
   }
 
+  /** Vrai si le profil est charge mais sans telephone : l'API refuse alors toute reponse (400). */
+  telephoneManquant(): boolean {
+    const p = this.profil();
+    return !!p && !(p.telephone ?? '').trim();
+  }
+
   repondre(b: Besoin) {
     const f = this.formulaires[b.id] ?? formulaireVide();
     // Le nom vient du profil (l'API l'impose) ; sans profil, on oriente vers le formulaire de profil.
@@ -408,6 +423,10 @@ export class EspacePharmacieComponent implements OnInit {
           ? this.l.t("Le profil de votre pharmacie n'est pas chargé : utilisez « Réessayer » ci-dessus.", 'ملف صيدليتك غير محمَّل: استعمل «إعادة المحاولة» أعلاه.')
           : this.l.t("Renseignez d'abord le nom de votre pharmacie ci-dessus.", 'أدخل أولًا اسم صيدليتك أعلاه.'),
       );
+      return;
+    }
+    if (this.telephoneManquant()) {
+      this.erreur.set(this.l.t('Renseignez le téléphone de votre pharmacie dans votre profil.', 'أدخل رقم هاتف صيدليتك في ملفك الشخصي.'));
       return;
     }
     if (f.disponible === null) {

@@ -271,6 +271,22 @@ describe('ProfilComponent', () => {
     expect(champ('dateNaissance')).toBeNull();
   });
 
+  it('pharmacie : le telephone est obligatoire (astérisque, texte, refus avant envoi)', async () => {
+    pharmacie.set(true);
+    await afficher();
+    expect(texte()).toContain('Le nom et le téléphone de la pharmacie sont obligatoires');
+    expect(texte()).toContain('Téléphone *');
+
+    champ('nomComplet').value = 'Pharmacie El Amel';
+    champ('nomComplet').dispatchEvent(new Event('input'));
+    await afficher();
+    formulaire()!.dispatchEvent(new Event('submit'));
+    await afficher();
+
+    expect(service.enregistrer).not.toHaveBeenCalled();
+    expect(texte()).toContain('Indiquez le téléphone de votre pharmacie.');
+  });
+
   it('autres roles : textes et date de naissance inchanges', async () => {
     await afficher();
     expect(texte()).toContain('Nom complet');
