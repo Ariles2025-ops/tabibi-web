@@ -3,6 +3,7 @@ import { LOCALE_ID } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import localeFr from '@angular/common/locales/fr';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { Besoin, DawiniService, Reponse } from '../dawini/dawini.service';
@@ -87,6 +88,7 @@ describe('EspacePharmacieComponent', () => {
     TestBed.configureTestingModule({
       imports: [EspacePharmacieComponent],
       providers: [
+        provideRouter([]),
         { provide: DawiniService, useValue: service },
         { provide: ProfilService, useValue: profils },
         { provide: OrdonnanceService, useValue: ordonnances },
@@ -300,6 +302,29 @@ describe('EspacePharmacieComponent', () => {
     });
     expect(texte()).not.toContain('Renseignez le nom et la wilaya de votre pharmacie');
     expect(service.besoinsOuverts).toHaveBeenCalledWith('16');
+  });
+
+  it('profil sans telephone : signale le manque avec un lien vers le profil et desactive « Répondre »', async () => {
+    profils.monProfil.and.returnValue(of({ ...PROFIL, telephone: null }));
+    await afficher();
+
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.telephone-manquant')?.textContent).toContain('Renseignez le téléphone de votre pharmacie dans votre profil');
+    expect(el.querySelector('.telephone-manquant a')?.getAttribute('href')).toBe('/moi/profil');
+    expect((el.querySelector('li form button[type=submit].bouton') as HTMLButtonElement | null)?.disabled).toBeTrue();
+    fixture.componentInstance.repondre(BESOIN);
+    expect(service.repondre).not.toHaveBeenCalled();
+  });
+
+  it('formulaire de profil : refuse un telephone vide', async () => {
+    await afficher();
+    await saisir('profilNom', 'Pharmacie El Amel');
+    await saisir('profilWilaya', '16');
+    fixture.nativeElement.querySelector('form.formulaire-profil').dispatchEvent(new Event('submit'));
+    await afficher();
+
+    expect(profils.enregistrer).not.toHaveBeenCalled();
+    expect(texte()).toContain('Indiquez le téléphone de votre pharmacie.');
   });
 
   it('avec un profil, affiche le nom du profil, charge directement la wilaya et masque les demandes deja repondues', async () => {
