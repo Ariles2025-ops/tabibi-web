@@ -26,6 +26,7 @@ export interface TextesSeo {
   medecinsA: (w: string) => string;
   specA: (s: string, w: string) => string;
   nombre: (n: number) => string;
+  voirPlus: string;
   autreWilaya: (s: string) => string;
   specialitesA: (w: string, autres: boolean) => string;
   q1: (cible: string) => string;
@@ -52,6 +53,12 @@ export interface TextesSeo {
   descWil: (w: string) => string;
   /** Rubrique Pharmacies (a part des medecins) : lien depuis les pages wilaya, textes sans « rendez-vous ». */
   pharmacies: string;
+  /** Variantes pharmacie de chargement / aucun / nombre (la liste des pharmacies n'est pas une liste de praticiens). */
+  chargementPharma: string;
+  aucunPharma: string;
+  nombrePharma: (n: number) => string;
+  /** Fiche d'une pharmacie : titre du bloc des autres pharmacies. */
+  autresPharmacies: string;
   pharmaciesA: (w: string) => string;
   pharmaciesIntro: string;
   /** w : nom de la wilaya, ou null pour toute l'Algerie. */
@@ -77,12 +84,13 @@ const fr: TextesSeo = {
   q2: 'Faut-il payer en ligne ?',
   r2: "Non. La consultation se règle au cabinet, en espèces ou avec la carte Chifa selon le praticien. Aucun prépaiement n'est demandé.",
   q3: 'Je suis praticien, comment apparaître ici ?',
-  r3: 'Retrouvez votre fiche et créez votre compte sur la page',
+  r3: 'Retrouvez votre fiche et rejoignez Ndawik depuis la page',
   praticien: 'Vous êtes praticien ?',
   suffixeTitre: 'prendre rendez-vous',
   medecinsA: (w) => `Médecins à ${w}`,
   specA: (s, w) => `${s} à ${w}`,
-  nombre: (n) => (n >= 50 ? '50 premiers résultats' : `${n} ${n > 1 ? 'praticiens' : 'praticien'}`),
+  nombre: (n) => `${n} ${n > 1 ? 'praticiens' : 'praticien'}`,
+  voirPlus: 'Voir plus',
   autreWilaya: (s) => `${s} dans une autre wilaya`,
   specialitesA: (w, autres) => `${autres ? 'Autres spécialités' : 'Spécialités'} à ${w}`,
   q1: (cible) => `Comment prendre rendez-vous ${cible} ?`,
@@ -107,6 +115,10 @@ const fr: TextesSeo = {
   introWil: (w) => `Généralistes, spécialistes et dentistes à ${w} : trouvez un praticien et prenez rendez-vous en ligne avec Ndawik.`,
   descWil: (w) => `Médecins à ${w} : praticiens référencés sur Ndawik, toutes spécialités. Prenez rendez-vous en ligne, paiement au cabinet.`,
   pharmacies: 'Pharmacies',
+  chargementPharma: 'Chargement des pharmacies…',
+  aucunPharma: 'Aucune pharmacie référencée pour le moment.',
+  nombrePharma: (n) => `${n} ${n > 1 ? 'pharmacies' : 'pharmacie'}`,
+  autresPharmacies: 'Autres pharmacies',
   pharmaciesA: (w) => `Pharmacies à ${w}`,
   pharmaciesIntro: "Les pharmacies ont leur propre rubrique, à part des médecins : adresses par wilaya, et bientôt la recherche de médicaments avec Dawini.",
   introPharma: (w) => `Pharmacies ${w ? 'à ' + w : 'en Algérie'} : retrouvez les officines référencées sur Ndawik. Bientôt, demandez la disponibilité d'un médicament avec Dawini.`,
@@ -131,12 +143,13 @@ const ar: TextesSeo = {
   q2: 'هل يجب الدفع عبر الإنترنت؟',
   r2: 'لا. تُدفع الاستشارة في العيادة نقدًا أو ببطاقة الشفاء حسب الطبيب. لا يُطلب أي دفع مسبق.',
   q3: 'أنا طبيب، كيف أظهر هنا؟',
-  r3: 'ابحث عن صفحتك وأنشئ حسابك عبر صفحة',
+  r3: 'ابحث عن صفحتك وانضم إلى نداويك عبر صفحة',
   praticien: 'هل أنت طبيب؟',
   suffixeTitre: 'احجز موعدك',
   medecinsA: (w) => `أطباء في ${w}`,
   specA: (s, w) => `${s} في ${w}`,
-  nombre: (n) => (n >= 50 ? 'أول 50 نتيجة' : `${n} طبيب`),
+  nombre: (n) => `${n} طبيب`,
+  voirPlus: 'عرض المزيد',
   autreWilaya: (s) => `${s} في ولاية أخرى`,
   specialitesA: (w, autres) => `${autres ? 'تخصصات أخرى' : 'التخصصات'} في ${w}`,
   q1: (cible) => `كيف أحجز موعدًا ${cible}؟`,
@@ -161,6 +174,10 @@ const ar: TextesSeo = {
   introWil: (w) => `أطباء عامون وأخصائيون وأطباء أسنان في ${w}: ابحث عن طبيب واحجز موعدك عبر الإنترنت مع نداويك.`,
   descWil: (w) => `أطباء في ${w}: أطباء مسجلون في نداويك من جميع التخصصات. احجز موعدك عبر الإنترنت، والدفع في العيادة.`,
   pharmacies: 'الصيدليات',
+  chargementPharma: 'جارٍ تحميل قائمة الصيدليات…',
+  aucunPharma: 'لا توجد صيدليات مسجلة حاليًا.',
+  nombrePharma: (n) => `${n} صيدلية`,
+  autresPharmacies: 'صيدليات أخرى',
   pharmaciesA: (w) => `الصيدليات في ${w}`,
   pharmaciesIntro: 'للصيدليات قسم خاص بها منفصل عن الأطباء: العناوين حسب الولاية، وقريبًا البحث عن الأدوية مع دوايني.',
   introPharma: (w) => `الصيدليات ${w ? 'في ' + w : 'في الجزائر'}: تصفّح الصيدليات المسجلة في نداويك. قريبًا، اسأل عن توفر دواء مع دوايني.`,

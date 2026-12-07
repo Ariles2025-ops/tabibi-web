@@ -150,7 +150,7 @@ button:disabled { opacity:.6; cursor:default; }
 .siteft__logo { font-weight:800; color:var(--vert); font-size:1.2rem; letter-spacing:-.02em; }
 .siteft__logo i { color:var(--or); font-style:normal; }
 .siteft__copy { color:var(--text3); font-size:13px; }
-.siteft__ancien { color:var(--text3); font-size:11px; opacity:.8; }
+.siteft__ancien { color:var(--text3, #43584F); font-size:11px; }
 @media (max-width:640px) { .siteft__cols { grid-template-columns:1fr 1fr; } }
 
 /* Pre-lancement : bandeau « Lancement prochainement » en haut de toutes les pages. */

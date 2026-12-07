@@ -34,3 +34,27 @@ export function telephoneAlgerienValide(valeur: string): boolean {
 export function aDesInfos(m: FicheInfos): boolean {
   return !!(m.adresse?.trim() || m.telephoneCabinet?.trim() || m.horaires?.trim() || m.presentation?.trim() || m.langues?.length);
 }
+
+/**
+ * Lien `tel:` d'un numero : espaces, points, tirets et parentheses retires, comme l'appli
+ * (`replaceAll(RegExp(r'[\s.\-()]'), '')` de fiche_medecin_page.dart), pour que « 023 45 67 89 » ou
+ * « 0555.12.34.56 » compose bien le numero sur tous les appareils.
+ */
+export function lienTelephone(numero: string | null | undefined): string {
+  return 'tel:' + (numero ?? '').replace(/[\s.\-()]/g, '');
+}
+
+/**
+ * Lieu court sous le nom du medecin : « Ville (Wilaya) », ou la wilaya seule quand la ville est vide
+ * ou identique (evite « Alger (Alger) »).
+ */
+export function lieuCourt(ville: string | null | undefined, wilaya: string): string {
+  const v = (ville ?? '').trim();
+  return !v || v === wilaya ? wilaya : `${v} (${wilaya})`;
+}
+
+/** Ligne « Ville, wilaya de X » de l'onglet Infos ; la wilaya seule si la ville est vide ou identique. */
+export function lieuDetail(ville: string | null | undefined, wilaya: string, motWilaya: string): string {
+  const v = (ville ?? '').trim();
+  return !v || v === wilaya ? `${motWilaya} ${wilaya}` : `${v}, ${motWilaya} ${wilaya}`;
+}
