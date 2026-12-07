@@ -45,11 +45,12 @@ const MEDECIN: Medecin = {
   ville: 'Alger',
 };
 
+
 const RENDEZ_VOUS: RendezVous = {
   id: 'r1',
   patientId: 'p1',
   medecinId: 'm1',
-  debut: '2026-12-07T09:00:00Z',
+  debut: '2099-12-07T09:00:00Z',
   statut: 'CONFIRME',
   creneauId: 'c1',
 };
@@ -120,7 +121,7 @@ describe('MesTeleconsultationsComponent', () => {
     expect(texte()).toContain('Planifiée');
     expect(texte()).toContain('Dr Amina Belkacem');
     expect(texte()).toContain('Rendez-vous le');
-    expect(texte()).toContain('7 décembre 2026');
+    expect(texte()).toContain('7 décembre 2099');
   });
 
   it('affiche le lien « Rejoindre la téléconsultation » (nouvel onglet, noopener) apres le consentement', async () => {
@@ -299,7 +300,7 @@ describe('MesTeleconsultationsComponent', () => {
       expect(texte()).toContain('استشاراتي عن بُعد');
       expect(texte()).toContain('مبرمجة');
       expect(texte()).toContain('لا يقوم نداويك بأي تسجيل.');
-      expect(texte()).toContain('07/12/2026');
+      expect(texte()).toContain('07/12/2099');
       expect(bouton('أوافق')).toBeDefined();
       expect(texte()).not.toContain('Je donne mon consentement');
       expect(texte()).not.toContain('Planifiée');
