@@ -311,7 +311,7 @@ describe('EspacePharmacieComponent', () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('.telephone-manquant')?.textContent).toContain('Renseignez le téléphone de votre pharmacie dans votre profil');
     expect(el.querySelector('.telephone-manquant a')?.getAttribute('href')).toBe('/moi/profil');
-    expect((el.querySelector('form button[type=submit].bouton') as HTMLButtonElement | null)?.disabled).toBeTrue();
+    expect((el.querySelector('li form button[type=submit].bouton') as HTMLButtonElement | null)?.disabled).toBeTrue();
     fixture.componentInstance.repondre(BESOIN);
     expect(service.repondre).not.toHaveBeenCalled();
   });
