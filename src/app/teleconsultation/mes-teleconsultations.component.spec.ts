@@ -45,7 +45,6 @@ const MEDECIN: Medecin = {
   ville: 'Alger',
 };
 
-
 const RENDEZ_VOUS: RendezVous = {
   id: 'r1',
   patientId: 'p1',
